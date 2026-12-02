@@ -1,0 +1,30 @@
+name: redroid-image
+# One-off builder: builds the MindTheGapps redroid image once and pushes it to
+# GHCR so redroid-live sessions only pull it (fast boot). Logic mirrors the
+# in-session build in brain/pipelines/redroid-live.sh (vault).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Build and push gapps image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          mkdir -p mtg/mindthegapps && cd mtg
+          curl -sL -m 300 -o mtg.zip "https://github.com/s1204IT/MindTheGappsBuilder/releases/download/20240226/MindTheGapps-13.0.0-arm64-20240226.zip"
+          [ "$(md5sum mtg.zip | cut -d' ' -f1)" = "ebdf35e17bc1c22337762fcf15cd6e97" ]
+          unzip -q mtg.zip -d mtg_extract
+          cp -r mtg_extract/system mindthegapps/system
+          printf 'FROM redroid/redroid:13.0.0_64only-latest\nCOPY mindthegapps /\nENTRYPOINT ["/init", "androidboot.hardware=redroid", "ro.setupwizard.mode=DISABLED"]\n' > Dockerfile
+          echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -t ghcr.io/fruitcusp/redroid-gapps:13 .
+          docker push ghcr.io/fruitcusp/redroid-gapps:13
+          curl -s -X PATCH -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/user/packages/container/redroid-gapps/visibility -d '{"visibility":"public"}' || true
+          echo "IMAGE_PUSHED ghcr.io/fruitcusp/redroid-gapps:13"
