@@ -18,10 +18,13 @@ jobs:
     timeout-minutes: 355
     permissions:
       contents: read
+      packages: read
     env:
       DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
       RUN_ID: ${{ github.run_id }}
       HOLD_MIN: ${{ inputs.hold_minutes }}
+      PKGS_TOKEN: ${{ github.token }}
+      GH_ACTOR: ${{ github.actor }}
     steps:
       - uses: actions/checkout@v4
         with:
