@@ -1,0 +1,35 @@
+name: demucs-lane
+on:
+  workflow_dispatch:
+    inputs:
+      queue_id:
+        description: "Queue ID in vault (opaque)"
+        required: true
+        type: string
+# Thin shell only (house standard 25/11): real logic lives in the vault
+# script brain/pipelines/demucs-run.sh. No concurrency group: each run
+# works on its own queue_id and writes to its own vault path.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      VAULT_DIR: ${{ github.workspace }}/.vault
+      QUEUE_ID: ${{ inputs.queue_id }}
+    steps:
+      - name: Checkout vault sparse (script + job)
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          sparse-checkout: |
+            brain/pipelines/demucs-run.sh
+            brain/demucs-queue
+          sparse-checkout-cone-mode: false
+      - name: Run demucs (logic in vault)
+        timeout-minutes: 55
+        run: bash .vault/brain/pipelines/demucs-run.sh
