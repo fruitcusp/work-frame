@@ -32,7 +32,36 @@ jobs:
       FANOUT_TOKEN: ${{ github.token }}
       TOOLS_CACHE_KEY: voice-tools-ff601-distv7-20261203
     steps:
-      - uses: actions/checkout@v4
+      # Dot 2 muc 3 (03/12/2026): checkout SPARSE + partial clone — runner chi
+      # doc dung 2 file trong ket (script nay + job brain/voice-queue/<id>.json),
+      # ket qua tra ve bang API nen khong can git push tu checkout. Ban day du
+      # ton 17-19s/luot vi tai toan bo cay HEAD (~1,2GB lich su). Loi bat ky
+      # o buoc sparse -> fallback checkout day du nhu cu (2 buoc if: failure).
+      - name: Checkout vault sparse (script + job)
+        id: sparse
+        continue-on-error: true
+        run: |
+          set -e
+          rm -rf .vault
+          mkdir .vault
+          cd .vault
+          git init -q
+          git remote add origin "https://x-access-token:${DATA_TOKEN}@github.com/fruitcusp/house-data.git"
+          git sparse-checkout init --no-cone
+          printf '%s\n' \
+            '/brain/pipelines/workframe-voice-run.sh' \
+            '/brain/voice-queue/${{ inputs.queue_id }}.json' \
+            > .git/info/sparse-checkout
+          timeout 120 git fetch -q --depth 1 --filter=blob:none origin main
+          git checkout -q FETCH_HEAD
+          test -f brain/pipelines/workframe-voice-run.sh
+          test -f 'brain/voice-queue/${{ inputs.queue_id }}.json'
+      - name: Don .vault loi sau sparse gay
+        if: steps.sparse.outcome == 'failure'
+        run: rm -rf .vault
+      - name: Checkout vault (fallback full khi sparse loi)
+        if: steps.sparse.outcome == 'failure'
+        uses: actions/checkout@v4
         with:
           repository: fruitcusp/house-data
           token: ${{ secrets.DATA_TOKEN }}
