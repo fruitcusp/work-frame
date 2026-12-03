@@ -1,0 +1,38 @@
+name: voice-resident
+on:
+  workflow_dispatch:
+# Thin shell (house standard 25/11): all logic lives in the vault
+# (brain/pipelines/voice-resident-run.sh). This workflow only lends a
+# long-lived machine: checkout vault, restore tool cache, run the script.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: write
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      VAULT_DIR: ${{ github.workspace }}/.vault
+      RUN_ID: ${{ github.run_id }}
+      GH_TOKEN: ${{ github.token }}
+      TOOLS_CACHE_KEY: voice-tools-ff601-distv7-20261203
+    steps:
+      - name: Checkout vault
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          fetch-depth: 1
+      - name: Cache engine dist + ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: |
+            /tmp/rustdist
+            /tmp/vieneu-rust-dist.tar
+            /tmp/ffbin
+            /tmp/ffmpeg-static-amd64.tar.xz
+          key: ${{ env.TOOLS_CACHE_KEY }}
+      - name: Run resident lane (logic in vault)
+        run: bash .vault/brain/pipelines/voice-resident-run.sh
