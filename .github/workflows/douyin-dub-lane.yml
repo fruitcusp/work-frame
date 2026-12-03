@@ -1,0 +1,73 @@
+name: douyin-dub-lane
+on:
+  workflow_dispatch:
+    inputs:
+      douyin_url:
+        description: "Douyin link or raw share text"
+        required: true
+        type: string
+      job_id:
+        description: "Job ID (frontend-generated, e.g. douyin-<video_id>)"
+        required: false
+        type: string
+        default: ""
+      voice_mode:
+        description: "preset_characters (per-character VieNeu presets) or single"
+        required: false
+        type: choice
+        options: [preset_characters, single]
+        default: preset_characters
+      single_voice:
+        description: "Voice name when voice_mode=single"
+        required: false
+        type: string
+        default: "Mai Anh"
+      sample_first:
+        description: "Standard v2: render 60s sample first, stop at waiting_manual"
+        required: false
+        type: boolean
+        default: true
+      sample_approved:
+        description: "Set true (same job_id) to run the FULL video after sample approval"
+        required: false
+        type: boolean
+        default: false
+# Thin shell only (house standard 25/11): real logic lives in the vault at
+# brain/douyin-dub/driver.py. No concurrency group: each run works on its
+# own job_id and writes to its own vault/R2 paths.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      VAULT_DIR: ${{ github.workspace }}/.vault
+      DOUYIN_URL: ${{ inputs.douyin_url }}
+      JOB_ID: ${{ inputs.job_id }}
+      VOICE_MODE: ${{ inputs.voice_mode }}
+      SINGLE_VOICE: ${{ inputs.single_voice }}
+      SAMPLE_FIRST: ${{ inputs.sample_first }}
+      SAMPLE_APPROVED: ${{ inputs.sample_approved }}
+    steps:
+      - name: Install ffmpeg (safety net)
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ffmpeg -version | head -1; node --version; python3 --version
+      - name: Checkout vault sparse (driver + ctl client + secrets)
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          sparse-checkout: |
+            brain/douyin-dub
+            brain/cf-ctl
+            secrets/cf-tokens.json
+            secrets/house-ctl-key.txt
+            secrets/gh_pat_full.txt
+          sparse-checkout-cone-mode: false
+      - name: Run douyin-dub driver (logic in vault)
+        timeout-minutes: 320
+        run: python3 .vault/brain/douyin-dub/driver.py
