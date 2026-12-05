@@ -51,4 +51,4 @@ jobs:
           path: .vault
       - name: Run redroid test (logic in vault)
         timeout-minutes: 350
-        run: bash .vault/brain/pipelines/redroid-live.sh
+        run: exec bash .vault/brain/pipelines/redroid-live.sh
