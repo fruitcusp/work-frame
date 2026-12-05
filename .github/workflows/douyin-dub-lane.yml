@@ -85,6 +85,7 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/douyin-dub/venv
+            ${{ runner.temp }}/douyin-dub/venv_light
             ~/.cache/pip
           key: douyin-dub-venv-v1-${{ runner.os }}
       - name: Run douyin-dub driver (logic in vault)
