@@ -14,6 +14,10 @@ on:
         description: "Pin gapps snapshot to this run id (empty = newest)"
         required: false
         default: "47478525526"
+      trap_test_sync:
+        description: "v4.4.2 verification only: yes = allow cancel-trap emergency sync in test namespace"
+        required: false
+        default: "no"
 # Thin shell only (house standard 25/11): real logic lives in the vault
 # script brain/pipelines/redroid-live.sh. TEST LANE for restore bisect:
 # separate concurrency group + STATUS_KEY namespace redroid-test so it
@@ -38,6 +42,7 @@ jobs:
       STATUS_KEY: "redroid-test:current"
       RESTORE_MODE: ${{ inputs.restore_mode }}
       RESTORE_GAPPS_RUN: ${{ inputs.restore_gapps_run }}
+      TRAP_TEST_SYNC: ${{ inputs.trap_test_sync }}
     steps:
       - uses: actions/checkout@v4
         with:
