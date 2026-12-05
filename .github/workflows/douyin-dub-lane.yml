@@ -32,6 +32,16 @@ on:
         required: false
         type: boolean
         default: false
+      par_mode:
+        description: "Parallel pipeline (05/12): '' = legacy single run, coord, chunk, fanin"
+        required: false
+        type: string
+        default: ""
+      chunk_index:
+        description: "Chunk index when par_mode=chunk"
+        required: false
+        type: string
+        default: ""
 # Thin shell only (house standard 25/11): real logic lives in the vault at
 # brain/douyin-dub/driver.py. No concurrency group: each run works on its
 # own job_id and writes to its own vault/R2 paths.
@@ -50,6 +60,8 @@ jobs:
       SINGLE_VOICE: ${{ inputs.single_voice }}
       SAMPLE_FIRST: ${{ inputs.sample_first }}
       SAMPLE_APPROVED: ${{ inputs.sample_approved }}
+      PAR_MODE: ${{ inputs.par_mode }}
+      CHUNK_INDEX: ${{ inputs.chunk_index }}
     steps:
       - name: Install ffmpeg (safety net)
         run: |
@@ -68,6 +80,13 @@ jobs:
             secrets/house-ctl-key.txt
             secrets/gh_pat_full.txt
           sparse-checkout-cone-mode: false
+      - name: Cache driver venv (parallel-mode speedup, 05/12)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/douyin-dub/venv
+            ~/.cache/pip
+          key: douyin-dub-venv-v1-${{ runner.os }}
       - name: Run douyin-dub driver (logic in vault)
         timeout-minutes: 320
         run: python3 .vault/brain/douyin-dub/driver.py
