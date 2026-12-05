@@ -87,7 +87,15 @@ jobs:
             ${{ runner.temp }}/douyin-dub/venv
             ${{ runner.temp }}/douyin-dub/venv_light
             ~/.cache/pip
-          key: douyin-dub-venv-v1-${{ runner.os }}
+          # Key theo VAI (par_mode): ban v1 dung 1 key chung cho moi vai —
+          # job nhe (coord/fanin, chi co venv_light) chay xong truoc da
+          # chiem key va cache la bat bien khi trung key, nen venv day du
+          # cua chunk khong bao gio duoc luu (par2: moi may chunk van ton
+          # 78-141s dung venv). v2 tach key theo vai + restore-keys tien to
+          # de vai khac van dung duoc pip cache/venv_light cua nhau.
+          key: douyin-dub-venv-v2-${{ runner.os }}-${{ inputs.par_mode || 'single' }}
+          restore-keys: |
+            douyin-dub-venv-v2-${{ runner.os }}-
       - name: Run douyin-dub driver (logic in vault)
         timeout-minutes: 320
         run: python3 .vault/brain/douyin-dub/driver.py
