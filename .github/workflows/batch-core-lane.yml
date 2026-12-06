@@ -1,0 +1,36 @@
+name: batch-core-lane
+on:
+  workflow_dispatch:
+# Vo mong (STANDARD 25/11): logic that nam trong ket house-data brain/releases-pack/batch-core-extract.sh.
+# Ket qua ghi ve ket bang Contents API, KHONG de artifact o repo public.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      VAULT_DIR: ${{ github.workspace }}/.vault
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Checkout vault sparse (batch-core script)
+        run: |
+          set -e
+          rm -rf .vault
+          mkdir .vault
+          cd .vault
+          git init -q
+          git remote add origin "https://x-access-token:${DATA_TOKEN}@github.com/fruitcusp/house-data.git"
+          git sparse-checkout init --no-cone
+          printf '%s\n' \
+            '/brain/releases-pack/batch-core-extract.sh' \
+            > .git/info/sparse-checkout
+          timeout 120 git fetch -q --depth 1 --filter=blob:none origin main
+          git checkout -q FETCH_HEAD
+          test -f brain/releases-pack/batch-core-extract.sh
+      - name: Run lane (logic in vault)
+        timeout-minutes: 170
+        env:
+          GH_TOKEN: ${{ secrets.DATA_TOKEN }}
+        run: bash .vault/brain/releases-pack/batch-core-extract.sh
