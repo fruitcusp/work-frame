@@ -7,13 +7,17 @@ on:
         required: false
         default: "45"
       restore_mode:
-        description: "Gapps restore mode: skip | accounts | full"
+        description: "Restore mode: skip | accounts | full | full_data (v4.4.3 wholesale /data)"
         required: false
         default: "accounts"
       restore_gapps_run:
         description: "Pin gapps snapshot to this run id (empty = newest)"
         required: false
         default: "47478525526"
+      restore_full_run:
+        description: "v4.4.3: run id whose full-data-<id>.tar.gz to restore when restore_mode=full_data"
+        required: false
+        default: ""
       trap_test_sync:
         description: "v4.4.2 verification only: yes = allow cancel-trap emergency sync in test namespace"
         required: false
@@ -42,6 +46,7 @@ jobs:
       STATUS_KEY: "redroid-test:current"
       RESTORE_MODE: ${{ inputs.restore_mode }}
       RESTORE_GAPPS_RUN: ${{ inputs.restore_gapps_run }}
+      RESTORE_FULL_RUN: ${{ inputs.restore_full_run }}
       TRAP_TEST_SYNC: ${{ inputs.trap_test_sync }}
     steps:
       - uses: actions/checkout@v4
