@@ -1,0 +1,27 @@
+name: ag-pack-lane
+on:
+  workflow_dispatch:
+# Vo mong (STANDARD 25/11): logic that nam trong ket house-data brain/releases-pack/ag-pack-run.sh.
+# Ket qua la Release moi trong repo private house-data; khong de artifact o repo public nay.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      AG_KEY: ${{ secrets.AG_KEY }}
+    steps:
+      - name: Checkout vault (sparse: chi script lane)
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          sparse-checkout: |
+            brain/releases-pack/ag-pack-run.sh
+          sparse-checkout-cone-mode: false
+      - name: Run lane (logic in vault)
+        timeout-minutes: 110
+        run: bash .vault/brain/releases-pack/ag-pack-run.sh
