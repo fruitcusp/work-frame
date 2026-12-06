@@ -6,6 +6,14 @@ on:
         description: "Minutes to keep the phone alive (max 330)"
         required: false
         default: "320"
+      restore_mode:
+        description: "Restore mode: skip (production default) | accounts | full | full_data (v4.4.3 wholesale /data)"
+        required: false
+        default: "skip"
+      restore_full_run:
+        description: "v4.4.3: run id whose full-data-<id>.tar.gz to restore when restore_mode=full_data"
+        required: false
+        default: ""
 # Thin shell only (house standard 25/11): real logic lives in the vault
 # script brain/pipelines/redroid-live.sh.
 concurrency:
@@ -25,6 +33,8 @@ jobs:
       HOLD_MIN: ${{ inputs.hold_minutes }}
       PKGS_TOKEN: ${{ github.token }}
       GH_ACTOR: ${{ github.actor }}
+      RESTORE_MODE: ${{ inputs.restore_mode }}
+      RESTORE_FULL_RUN: ${{ inputs.restore_full_run }}
     steps:
       - uses: actions/checkout@v4
         with:
