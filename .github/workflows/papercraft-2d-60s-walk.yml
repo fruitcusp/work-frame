@@ -1,0 +1,24 @@
+name: papercraft-2d-60s-walk
+on:
+  workflow_dispatch:
+# Thin shell: time a real papercraft 2D 60s WALK video on a 6h machine (logic in vault).
+# Test-only (Sep order 07/12/2026) — does NOT restore the papercraft lane.
+# Run #2 lesson: timeline shot is hero-less / near-static; this one uses route waypoints, hero really walks.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          fetch-depth: 0
+      - name: Papercraft 2D 60s walk test (logic in vault)
+        run: bash .vault/brain/pipelines/papercraft-test-2d-60s-walk.sh
