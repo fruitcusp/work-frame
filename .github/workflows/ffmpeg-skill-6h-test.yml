@@ -1,0 +1,23 @@
+name: ffmpeg-skill-6h-test
+on:
+  workflow_dispatch:
+# Thin shell: test ffmpeg-skill 60s video on a 6h machine (logic in vault).
+# Test-only (Sep order 12:14 08/12/2026): video skill must run on GitHub 6h, not sandbox.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          fetch-depth: 0
+      - name: ffmpeg-skill 6h test (logic in vault)
+        run: bash .vault/brain/pipelines/ffmpeg-skill-6h-test.sh
