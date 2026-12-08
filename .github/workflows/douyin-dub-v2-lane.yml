@@ -1,0 +1,141 @@
+name: douyin-dub-v2-lane
+on:
+  workflow_dispatch:
+    inputs:
+      douyin_url:
+        description: "Douyin link or raw share text"
+        required: true
+        type: string
+      job_id:
+        description: "Job ID"
+        required: false
+        type: string
+        default: ""
+      voice_mode:
+        description: "preset_characters or single"
+        required: false
+        type: choice
+        options: [preset_characters, single]
+        default: preset_characters
+      single_voice:
+        description: "Voice name when voice_mode=single"
+        required: false
+        type: string
+        default: "Mai Anh"
+      sample_first:
+        required: false
+        type: boolean
+        default: false
+      sample_approved:
+        required: false
+        type: boolean
+        default: true
+      par_mode:
+        description: "coord, chunk, fanin"
+        required: false
+        type: string
+        default: ""
+      chunk_index:
+        required: false
+        type: string
+        default: ""
+      tts_job_id:
+        description: "Reuse voice-out of an older job (test only)"
+        required: false
+        type: string
+        default: ""
+      hand_job_id:
+        description: "Load hand translation from an older job"
+        required: false
+        type: string
+        default: ""
+      max_duration_s:
+        description: "Cap duration seconds (60s test)"
+        required: false
+        type: string
+        default: ""
+      source_video_id:
+        description: "Known video_id, source from R2 cache"
+        required: false
+        type: string
+        default: ""
+      source_title:
+        required: false
+        type: string
+        default: ""
+      chunk_target_s:
+        required: false
+        type: string
+        default: ""
+      workflow_file:
+        required: false
+        type: string
+        default: "douyin-dub-v2-lane.yml"
+# Thin shell only (house standard 25/11): real logic in vault
+# brain/douyin-dub-v2/driver.py. V2 speedup lane beside production lane.
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    env:
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+      VAULT_DIR: ${{ github.workspace }}/.vault
+      DOUYIN_URL: ${{ inputs.douyin_url }}
+      JOB_ID: ${{ inputs.job_id }}
+      VOICE_MODE: ${{ inputs.voice_mode }}
+      SINGLE_VOICE: ${{ inputs.single_voice }}
+      SAMPLE_FIRST: ${{ inputs.sample_first }}
+      SAMPLE_APPROVED: ${{ inputs.sample_approved }}
+      PAR_MODE: ${{ inputs.par_mode }}
+      CHUNK_INDEX: ${{ inputs.chunk_index }}
+      TTS_JOB_ID: ${{ inputs.tts_job_id }}
+      HAND_JOB_ID: ${{ inputs.hand_job_id }}
+      MAX_DURATION_S: ${{ inputs.max_duration_s }}
+      SOURCE_VIDEO_ID: ${{ inputs.source_video_id }}
+      SOURCE_TITLE: ${{ inputs.source_title }}
+      CHUNK_TARGET_S: ${{ inputs.chunk_target_s }}
+      WORKFLOW_FILE: ${{ inputs.workflow_file }}
+    steps:
+      - name: Tools (ffmpeg, aria2 preinstalled; rclone pinned+sha256)
+        run: |
+          which ffmpeg aria2c || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg aria2)
+          ffmpeg -version | head -1; aria2c --version | head -1; python3 --version
+          curl -sL -o /tmp/rclone.zip https://github.com/rclone/rclone/releases/download/v1.76.0/rclone-v1.76.0-linux-amd64.zip
+          echo "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7  /tmp/rclone.zip" | sha256sum -c -
+          unzip -q -o /tmp/rclone.zip -d /tmp/rclone-x
+          sudo install -m 755 /tmp/rclone-x/rclone-v1.76.0-linux-amd64/rclone /usr/local/bin/rclone
+          rclone version | head -1
+      - name: Setup uv (pinned)
+        uses: astral-sh/setup-uv@066e4c396b7668dc9316a651692a9baad80f5e4e
+        with:
+          version: "0.13.13"
+          enable-cache: true
+          cache-dependency-glob: |
+            **/driver.py
+      - name: Checkout vault sparse (v2 driver + ctl + secrets)
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          sparse-checkout: |
+            brain/douyin-dub-v2
+            brain/cf-ctl
+            secrets/cf-tokens.json
+            secrets/house-ctl-key.txt
+            secrets/gh_pat_full.txt
+          sparse-checkout-cone-mode: false
+      - name: Cache driver venv v2 (per role)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/douyin-dub/venv
+            ${{ runner.temp }}/douyin-dub/venv_light
+          key: douyin-dub-v2-venv-${{ runner.os }}-${{ inputs.par_mode || 'single' }}
+          restore-keys: |
+            douyin-dub-v2-venv-${{ runner.os }}-
+      - name: Run douyin-dub v2 driver (logic in vault)
+        timeout-minutes: 320
+        run: python3 .vault/brain/douyin-dub-v2/driver.py
