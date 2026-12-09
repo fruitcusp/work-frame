@@ -60,6 +60,15 @@ jobs:
             gh workflow run redroid-test2.yml --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f trap_test_sync=no && RESULT="$RESULT test2-dispatch-ok hold=$HOLD restore=$RMODE full=$RFULL img=$AIMG gpu=$GPU" || RESULT="$RESULT test2-dispatch-FAIL"
           elif case "$ACTION" in slot[1-6]) true;; *) false;; esac; then
             gh workflow run "redroid-$ACTION.yml" --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f proxy_key_file="$PKEY" -f trap_test_sync=no && RESULT="$RESULT $ACTION-dispatch-ok hold=$HOLD restore=$RMODE proxy=$PROXY pkey=$PKEY" || RESULT="$RESULT $ACTION-dispatch-FAIL"
+          elif [ "$ACTION" = "cancel-queued-all" ]; then
+            for wf in redroid-live.yml redroid-test.yml redroid-test2.yml redroid-slot1.yml redroid-slot2.yml redroid-slot3.yml redroid-slot4.yml redroid-slot5.yml redroid-slot6.yml; do
+              for st in queued in_progress; do
+                gh run list --repo "$GITHUB_REPOSITORY" --workflow "$wf" --status $st --limit 50 --json databaseId --jq '.[].databaseId' 2>/dev/null | while read -r id; do
+                  case ",$KEEP," in *",$id,"*) echo "keep $id";; *) echo "cancel $wf $id"; gh run cancel "$id" --repo "$GITHUB_REPOSITORY" || true;; esac
+                done
+              done
+            done
+            RESULT="$RESULT cancel-queued-all-done keep=$KEEP"
           elif [ "$ACTION" = "off" ] || [ "$ACTION" = "cancel-except" ]; then
             for st in in_progress queued; do
               gh run list --repo "$GITHUB_REPOSITORY" --workflow redroid-live.yml --status $st --limit 50 --json databaseId --jq '.[].databaseId' | while read -r id; do
