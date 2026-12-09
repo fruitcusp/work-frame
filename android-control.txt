@@ -1,1 +1,1 @@
-seq=1796793159 action=slot1 hold=320 restore_mode=skip gpu_mode=guest proxy_host=149.118.36.74 proxy_key_file=ghproxy_key
+seq=1796798279 action=cancel-queued-all
