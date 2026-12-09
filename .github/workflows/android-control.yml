@@ -1,0 +1,77 @@
+name: android-control
+# Kenh dieu khien Android bang git push (lenh Sep 09/12/2026).
+# seq=<so tang dan> action=on count=1 | action=off | action=cancel-except keep=<id,id> | action=cancel run=<id>
+on:
+  push:
+    paths:
+      - "android-control.txt"
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: android-control
+  cancel-in-progress: false
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Android control command
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          CMD=$(head -1 android-control.txt | tr -d '\r')
+          echo "cmd: $CMD"
+          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""
+          for kv in $CMD; do
+            case "$kv" in
+              seq=*) SEQ="${kv#seq=}";;
+              action=*) ACTION="${kv#action=}";;
+              count=*) COUNT="${kv#count=}";;
+              keep=*) KEEP="${kv#keep=}";;
+              run=*) RUN="${kv#run=}";;
+            esac
+          done
+          LAST=0
+          [ -f ctl-state/android.seq ] && LAST=$(cat ctl-state/android.seq | tr -dc '0-9')
+          [ -z "$LAST" ] && LAST=0
+          if [ -z "$SEQ" ] || [ "$SEQ" -le "$LAST" ] 2>/dev/null; then
+            echo "seq $SEQ <= last $LAST - idle"; exit 0
+          fi
+          RESULT="seq=$SEQ action=$ACTION"
+          if [ "$ACTION" = "on" ]; then
+            i=0
+            while [ "$i" -lt "$COUNT" ]; do
+              gh workflow run redroid-live.yml --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT dispatch-ok" || RESULT="$RESULT dispatch-FAIL"
+              i=$((i+1)); sleep 3
+            done
+          elif [ "$ACTION" = "off" ] || [ "$ACTION" = "cancel-except" ]; then
+            for st in in_progress queued; do
+              gh run list --repo "$GITHUB_REPOSITORY" --workflow redroid-live.yml --status $st --limit 50 --json databaseId --jq '.[].databaseId' | while read -r id; do
+                case ",$KEEP," in
+                  *",$id,"*) echo "keep $id";;
+                  *) echo "cancel $id"; gh run cancel "$id" --repo "$GITHUB_REPOSITORY" || true;;
+                esac
+              done
+            done
+            RESULT="$RESULT cancel-done keep=$KEEP"
+          elif [ "$ACTION" = "cancel" ] && [ -n "$RUN" ]; then
+            gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT cancelled=$RUN" || RESULT="$RESULT cancel-FAIL=$RUN"
+          else
+            RESULT="$RESULT idle"
+          fi
+          mkdir -p ctl-state
+          echo "$SEQ" > ctl-state/android.seq
+          echo "$RESULT at=$(date -u +%FT%TZ)" > ctl-state/android.result
+          git config user.name "ctl-bot"
+          git config user.email "ctl-bot@users.noreply.github.com"
+          git add ctl-state/android.seq ctl-state/android.result
+          git commit -m "ctl-state android seq=$SEQ [skip ci]" || exit 0
+          for t in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main || break
+            sleep 3
+          done
+          echo "done: $RESULT"
