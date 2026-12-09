@@ -1,1 +1,1 @@
-seq=0 action=idle
+seq=1796788302 action=cancel-except keep=48195992471,48196005979
