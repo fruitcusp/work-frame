@@ -1,1 +1,1 @@
-seq=1796791490 action=on dispatch-ok at=2026-12-09T04:45:06Z
+seq=1796792118 action=test test-dispatch-ok hold=320 restore=skip full= img= gpu=guest at=2026-12-09T04:55:33Z
