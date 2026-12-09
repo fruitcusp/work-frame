@@ -1,1 +1,1 @@
-seq=1796800061 action=cancel-queued-all
+seq=1796800102 action=slot1 hold=320 restore_mode=skip gpu_mode=guest proxy_host=149.118.36.74 proxy_key_file=ghproxy_key runner=ubuntu-24.04 cloner=yes
