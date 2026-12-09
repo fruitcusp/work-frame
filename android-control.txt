@@ -1,1 +1,1 @@
-seq=1796812453 action=slot3 hold=180 restore_mode=skip android_image=redroid/redroid:14.0.0_64only-latest gpu_mode=guest runner=ubuntu-24.04-arm
+seq=1796813859 action=slot4 hold=180 restore_mode=skip android_image=redroid/redroid:14.0.0_64only-latest gpu_mode=guest runner=ubuntu-24.04-arm
