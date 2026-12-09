@@ -1,0 +1,83 @@
+name: douyin-control
+# Kenh dieu khien dich Douyin bang git push (lenh Sep 09/12/2026):
+# push file douyin-control.txt la lenh chay, 0 luot GitHub API phia Muse.
+# Dinh dang dong 1 (url de cuoi dong):
+#   seq=<so tang dan> action=dispatch job_id=<id> voice=Ngoc_Huyen chunk=45 url=<link douyin>
+#   seq=<so> action=cancel run=<id|all>
+# seq da ap dung luu o ctl-state/douyin.seq (chong chay trung/idempotent).
+on:
+  push:
+    paths:
+      - "douyin-control.txt"
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: douyin-control
+  cancel-in-progress: false
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Douyin control command
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          CMD=$(head -1 douyin-control.txt | tr -d '\r')
+          echo "cmd: $CMD"
+          SEQ=""; ACTION="idle"; JOB=""; VOICE="Ngoc_Huyen"; CHUNK=45; RUN=""; URL=""
+          case "$CMD" in *" url="*) URL="${CMD##* url=}";; esac
+          HEAD="${CMD%% url=*}"
+          for kv in $HEAD; do
+            case "$kv" in
+              seq=*) SEQ="${kv#seq=}";;
+              action=*) ACTION="${kv#action=}";;
+              job_id=*) JOB="${kv#job_id=}";;
+              voice=*) VOICE="${kv#voice=}";;
+              chunk=*) CHUNK="${kv#chunk=}";;
+              run=*) RUN="${kv#run=}";;
+            esac
+          done
+          VOICE_SP=$(echo "$VOICE" | tr '_' ' ')
+          LAST=0
+          [ -f ctl-state/douyin.seq ] && LAST=$(cat ctl-state/douyin.seq | tr -dc '0-9')
+          [ -z "$LAST" ] && LAST=0
+          if [ -z "$SEQ" ] || [ "$SEQ" -le "$LAST" ] 2>/dev/null; then
+            echo "seq $SEQ <= last $LAST - idle, khong chay trung"
+            exit 0
+          fi
+          RESULT="seq=$SEQ action=$ACTION"
+          if [ "$ACTION" = "dispatch" ] && [ -n "$URL" ]; then
+            gh workflow run douyin-dub-matrix-lane.yml --repo "$GITHUB_REPOSITORY" \
+              -f douyin_url="$URL" -f job_id="$JOB" -f single_voice="$VOICE_SP" -f chunk_target_s="$CHUNK" \
+              && RESULT="$RESULT dispatch-ok job=$JOB" || RESULT="$RESULT dispatch-FAIL job=$JOB"
+          elif [ "$ACTION" = "cancel" ] && [ "$RUN" = "all" ]; then
+            for wf in douyin-dub-matrix-lane.yml douyin-dub-v2-lane.yml douyin-dub-lane.yml; do
+              for st in in_progress queued; do
+                gh run list --repo "$GITHUB_REPOSITORY" --workflow $wf --status $st --limit 50 --json databaseId --jq '.[].databaseId' | while read -r id; do
+                  echo "cancel $wf $id"; gh run cancel "$id" --repo "$GITHUB_REPOSITORY" || true
+                done
+              done
+            done
+            RESULT="$RESULT cancel-all-done"
+          elif [ "$ACTION" = "cancel" ] && [ -n "$RUN" ]; then
+            gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT cancelled=$RUN" || RESULT="$RESULT cancel-FAIL=$RUN"
+          else
+            RESULT="$RESULT idle"
+          fi
+          mkdir -p ctl-state
+          echo "$SEQ" > ctl-state/douyin.seq
+          echo "$RESULT at=$(date -u +%FT%TZ)" > ctl-state/douyin.result
+          git config user.name "ctl-bot"
+          git config user.email "ctl-bot@users.noreply.github.com"
+          git add ctl-state/douyin.seq ctl-state/douyin.result
+          git commit -m "ctl-state douyin seq=$SEQ [skip ci]" || exit 0
+          for t in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main || break
+            sleep 3
+          done
+          echo "done: $RESULT"

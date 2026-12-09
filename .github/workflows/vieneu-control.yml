@@ -1,0 +1,83 @@
+name: vieneu-control
+# Kenh dieu khien VieNeu bang git push (lenh Sep 09/12/2026): push file
+# vieneu-control.txt la lenh chay, 0 luot GitHub API phia Muse.
+# Dinh dang dong 1: seq=<so tang dan> action=on count=2
+#                   seq=<so> action=off
+#                   seq=<so> action=cancel-except keep=<id,id>
+#                   seq=<so> action=cancel run=<id>
+# seq da ap dung luu o ctl-state/vieneu.seq (chong chay trung/idempotent).
+on:
+  push:
+    paths:
+      - "vieneu-control.txt"
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: vieneu-control
+  cancel-in-progress: false
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply VieNeu control command
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          CMD=$(head -1 vieneu-control.txt | tr -d '\r')
+          echo "cmd: $CMD"
+          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""
+          for kv in $CMD; do
+            case "$kv" in
+              seq=*) SEQ="${kv#seq=}";;
+              action=*) ACTION="${kv#action=}";;
+              count=*) COUNT="${kv#count=}";;
+              keep=*) KEEP="${kv#keep=}";;
+              run=*) RUN="${kv#run=}";;
+            esac
+          done
+          LAST=0
+          [ -f ctl-state/vieneu.seq ] && LAST=$(cat ctl-state/vieneu.seq | tr -dc '0-9')
+          [ -z "$LAST" ] && LAST=0
+          if [ -z "$SEQ" ] || [ "$SEQ" -le "$LAST" ] 2>/dev/null; then
+            echo "seq $SEQ <= last $LAST - idle, khong chay trung"
+            exit 0
+          fi
+          RESULT="seq=$SEQ action=$ACTION"
+          if [ "$ACTION" = "on" ]; then
+            i=0
+            while [ "$i" -lt "$COUNT" ]; do
+              gh workflow run voice-resident.yml --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT dispatch-ok" || RESULT="$RESULT dispatch-FAIL"
+              i=$((i+1)); sleep 3
+            done
+          elif [ "$ACTION" = "off" ] || [ "$ACTION" = "cancel-except" ]; then
+            for st in in_progress queued; do
+              gh run list --repo "$GITHUB_REPOSITORY" --workflow voice-resident.yml --status $st --limit 50 --json databaseId --jq '.[].databaseId' | while read -r id; do
+                case ",$KEEP," in
+                  *",$id,"*) echo "keep $id";;
+                  *) echo "cancel $id"; gh run cancel "$id" --repo "$GITHUB_REPOSITORY" || true;;
+                esac
+              done
+            done
+            RESULT="$RESULT cancel-done keep=$KEEP"
+          elif [ "$ACTION" = "cancel" ] && [ -n "$RUN" ]; then
+            gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT cancelled=$RUN" || RESULT="$RESULT cancel-FAIL=$RUN"
+          else
+            RESULT="$RESULT idle"
+          fi
+          mkdir -p ctl-state
+          echo "$SEQ" > ctl-state/vieneu.seq
+          echo "$RESULT at=$(date -u +%FT%TZ)" > ctl-state/vieneu.result
+          git config user.name "ctl-bot"
+          git config user.email "ctl-bot@users.noreply.github.com"
+          git add ctl-state/vieneu.seq ctl-state/vieneu.result
+          git commit -m "ctl-state vieneu seq=$SEQ [skip ci]" || exit 0
+          for t in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main || break
+            sleep 3
+          done
+          echo "done: $RESULT"
