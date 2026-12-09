@@ -24,7 +24,7 @@ jobs:
           set -u
           CMD=$(head -1 android-control.txt | tr -d '\r')
           echo "cmd: $CMD"
-          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""; HOLD=120; RMODE="skip"; RFULL=""; AIMG=""; GPU="guest"; RUNNER="ubuntu-24.04-arm"; PROXY=""; PKEY="ghproxy_key"
+          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""; HOLD=120; RMODE="skip"; RFULL=""; AIMG=""; GPU="guest"; RUNNER="ubuntu-24.04-arm"; CLONER="no"; PROXY=""; PKEY="ghproxy_key"
           for kv in $CMD; do
             case "$kv" in
               seq=*) SEQ="${kv#seq=}";;
@@ -40,6 +40,7 @@ jobs:
               proxy_host=*) PROXY="${kv#proxy_host=}";;
               proxy_key_file=*) PKEY="${kv#proxy_key_file=}";;
               runner=*) RUNNER="${kv#runner=}";;
+              cloner=*) CLONER="${kv#cloner=}";;
             esac
           done
           LAST=0
@@ -60,7 +61,7 @@ jobs:
           elif [ "$ACTION" = "test2" ]; then
             gh workflow run redroid-test2.yml --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f trap_test_sync=no && RESULT="$RESULT test2-dispatch-ok hold=$HOLD restore=$RMODE full=$RFULL img=$AIMG gpu=$GPU" || RESULT="$RESULT test2-dispatch-FAIL"
           elif case "$ACTION" in slot[1-6]) true;; *) false;; esac; then
-            gh workflow run "redroid-$ACTION.yml" --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f proxy_key_file="$PKEY" -f runner="$RUNNER" -f trap_test_sync=no && RESULT="$RESULT $ACTION-dispatch-ok hold=$HOLD restore=$RMODE proxy=$PROXY pkey=$PKEY runner=$RUNNER" || RESULT="$RESULT $ACTION-dispatch-FAIL"
+            gh workflow run "redroid-$ACTION.yml" --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f proxy_key_file="$PKEY" -f runner="$RUNNER" -f install_cloner="$CLONER" -f trap_test_sync=no && RESULT="$RESULT $ACTION-dispatch-ok hold=$HOLD restore=$RMODE proxy=$PROXY pkey=$PKEY runner=$RUNNER" || RESULT="$RESULT $ACTION-dispatch-FAIL"
           elif [ "$ACTION" = "cancel-queued-all" ]; then
             for wf in redroid-live.yml redroid-test.yml redroid-test2.yml redroid-slot1.yml redroid-slot2.yml redroid-slot3.yml redroid-slot4.yml redroid-slot5.yml redroid-slot6.yml; do
               for st in queued in_progress; do

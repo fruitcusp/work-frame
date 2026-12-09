@@ -34,6 +34,10 @@ on:
         description: "Proxy key file in vault pipelines dir"
         required: false
         default: "ghproxy_key"
+      install_cloner:
+        description: "Install app cloner"
+        required: false
+        default: "no"
       runner:
         description: "Runner label"
         required: false
@@ -72,6 +76,7 @@ jobs:
       REDROID_GPU_MODE: ${{ inputs.gpu_mode }}
       USE_PROXY: ${{ inputs.proxy_host != '' && '1' || '0' }}
       PROXY_HOST: ${{ inputs.proxy_host }}
+      INSTALL_CLONER: ${{ inputs.install_cloner }}
       PROXY_KEY_FILE: ${{ inputs.proxy_key_file }}
     steps:
       - uses: actions/checkout@v4
