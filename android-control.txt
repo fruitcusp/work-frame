@@ -1,1 +1,1 @@
-seq=1796792118 action=test hold=320 restore_mode=skip gpu_mode=guest proxy_host=149.118.36.74
+seq=1796792217 action=cancel run=48220578242
