@@ -1,1 +1,1 @@
-seq=1796789754 action=test2 hold=180 restore_mode=full_data restore_full_run=48117555395 gpu_mode=guest
+seq=1796790916 action=cancel run=48227228642
