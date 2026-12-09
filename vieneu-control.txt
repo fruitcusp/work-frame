@@ -1,1 +1,1 @@
-seq=1796789627 action=on count=2
+seq=1796789654 action=status
