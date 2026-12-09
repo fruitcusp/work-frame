@@ -1,1 +1,1 @@
-seq=1796792443 action=test2 test2-dispatch-ok hold=320 restore=skip full= img= gpu=guest at=2026-12-09T05:00:57Z
+seq=1796792962 action=slot1 slot1-dispatch-ok hold=320 restore=skip proxy=149.118.36.74 pkey=ghproxy_key at=2026-12-09T05:09:35Z
