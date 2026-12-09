@@ -24,7 +24,7 @@ jobs:
           set -u
           CMD=$(head -1 android-control.txt | tr -d '\r')
           echo "cmd: $CMD"
-          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""; HOLD=120; RMODE="skip"; RFULL=""; AIMG=""; GPU="guest"; PROXY=""
+          SEQ=""; ACTION="idle"; COUNT=0; KEEP=""; RUN=""; HOLD=120; RMODE="skip"; RFULL=""; AIMG=""; GPU="guest"; PROXY=""; PKEY="ghproxy_key"
           for kv in $CMD; do
             case "$kv" in
               seq=*) SEQ="${kv#seq=}";;
@@ -38,6 +38,7 @@ jobs:
               android_image=*) AIMG="${kv#android_image=}";;
               gpu_mode=*) GPU="${kv#gpu_mode=}";;
               proxy_host=*) PROXY="${kv#proxy_host=}";;
+              proxy_key_file=*) PKEY="${kv#proxy_key_file=}";;
             esac
           done
           LAST=0
@@ -57,6 +58,8 @@ jobs:
             gh workflow run redroid-test.yml --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f trap_test_sync=no && RESULT="$RESULT test-dispatch-ok hold=$HOLD restore=$RMODE full=$RFULL img=$AIMG gpu=$GPU" || RESULT="$RESULT test-dispatch-FAIL"
           elif [ "$ACTION" = "test2" ]; then
             gh workflow run redroid-test2.yml --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f trap_test_sync=no && RESULT="$RESULT test2-dispatch-ok hold=$HOLD restore=$RMODE full=$RFULL img=$AIMG gpu=$GPU" || RESULT="$RESULT test2-dispatch-FAIL"
+          elif case "$ACTION" in slot[1-6]) true;; *) false;; esac; then
+            gh workflow run "redroid-$ACTION.yml" --repo "$GITHUB_REPOSITORY" -f hold_minutes="$HOLD" -f restore_mode="$RMODE" -f restore_full_run="$RFULL" -f android_image="$AIMG" -f gpu_mode="$GPU" -f proxy_host="$PROXY" -f proxy_key_file="$PKEY" -f trap_test_sync=no && RESULT="$RESULT $ACTION-dispatch-ok hold=$HOLD restore=$RMODE proxy=$PROXY pkey=$PKEY" || RESULT="$RESULT $ACTION-dispatch-FAIL"
           elif [ "$ACTION" = "off" ] || [ "$ACTION" = "cancel-except" ]; then
             for st in in_progress queued; do
               gh run list --repo "$GITHUB_REPOSITORY" --workflow redroid-live.yml --status $st --limit 50 --json databaseId --jq '.[].databaseId' | while read -r id; do
