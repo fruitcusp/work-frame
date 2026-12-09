@@ -1,0 +1,93 @@
+name: agentdub-control
+# Kenh dieu khien render agent-dub bang git push (chuan Sep 11:00 09/12/2026):
+# push file agentdub-control.txt la lenh render tren may 6h, 0 luot API phia Muse.
+# Dinh dang dong 1:
+#   seq=<so tang dan> action=render slug=<slug> voice_id=<id trong brain/voice-out>
+# Logic that o ket brain/agent-dub/render-one.sh; san pham tra ve ket
+# brain/agent-dub/out/video-<slug>.mp4, ket qua ghi ctl-state/agentdub.result.
+on:
+  push:
+    paths:
+      - "agentdub-control.txt"
+permissions:
+  contents: write
+concurrency:
+  group: agentdub-control
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse command
+        id: cmd
+        run: |
+          set -u
+          CMD=$(head -1 agentdub-control.txt | tr -d '\r')
+          echo "cmd: $CMD"
+          SEQ=""; ACTION="idle"; SLUG=""; VOICE_ID=""
+          for kv in $CMD; do
+            case "$kv" in
+              seq=*) SEQ="${kv#seq=}";;
+              action=*) ACTION="${kv#action=}";;
+              slug=*) SLUG="${kv#slug=}";;
+              voice_id=*) VOICE_ID="${kv#voice_id=}";;
+            esac
+          done
+          LAST=0
+          [ -f ctl-state/agentdub.seq ] && LAST=$(cat ctl-state/agentdub.seq | tr -dc '0-9')
+          [ -z "$LAST" ] && LAST=0
+          RUN=0
+          if [ -n "$SEQ" ] && [ "$SEQ" -gt "$LAST" ] 2>/dev/null && [ "$ACTION" = "render" ] && [ -n "$SLUG" ]; then
+            RUN=1
+          fi
+          echo "seq=$SEQ last=$LAST run=$RUN"
+          {
+            echo "seq=$SEQ"; echo "action=$ACTION"; echo "slug=$SLUG"
+            echo "voice_id=$VOICE_ID"; echo "run=$RUN"
+          } >> "$GITHUB_OUTPUT"
+      - name: Checkout vault (agent-dub + voice)
+        if: steps.cmd.outputs.run == '1'
+        uses: actions/checkout@v4
+        with:
+          repository: fruitcusp/house-data
+          token: ${{ secrets.DATA_TOKEN }}
+          path: .vault
+          sparse-checkout: |
+            brain/agent-dub
+            brain/voice-out/${{ steps.cmd.outputs.voice_id }}.mp3
+          sparse-checkout-cone-mode: false
+      - name: Install ffmpeg + Pillow
+        if: steps.cmd.outputs.run == '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core > /dev/null
+          pip install -q pillow
+          ffmpeg -version | head -1
+      - name: Render (logic in vault)
+        if: steps.cmd.outputs.run == '1'
+        env:
+          SLUG: ${{ steps.cmd.outputs.slug }}
+          VOICE_ID: ${{ steps.cmd.outputs.voice_id }}
+          VAULT_DIR: ${{ github.workspace }}/.vault
+        run: bash .vault/brain/agent-dub/render-one.sh
+      - name: Write ctl-state result
+        if: always() && steps.cmd.outputs.run == '1'
+        env:
+          SEQ: ${{ steps.cmd.outputs.seq }}
+          SLUG: ${{ steps.cmd.outputs.slug }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p ctl-state
+          echo "$SEQ" > ctl-state/agentdub.seq
+          echo "seq=$SEQ action=render slug=$SLUG status=$JOB_STATUS at=$(date -u +%FT%TZ)" > ctl-state/agentdub.result
+          git config user.name "ctl-bot"
+          git config user.email "ctl-bot@users.noreply.github.com"
+          git add ctl-state/agentdub.seq ctl-state/agentdub.result
+          git commit -m "ctl-state agentdub seq=$SEQ [skip ci]" || exit 0
+          for t in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main || break
+            sleep 3
+          done
