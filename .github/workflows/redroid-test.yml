@@ -26,6 +26,10 @@ on:
         description: "redroid gpu mode: guest | host"
         required: false
         default: "guest"
+      proxy_host:
+        description: "Fixed-IP proxy VPS host (empty = direct)"
+        required: false
+        default: ""
       trap_test_sync:
         description: "v4.4.2 verification only: yes = allow cancel-trap emergency sync in test namespace"
         required: false
@@ -58,6 +62,8 @@ jobs:
       TRAP_TEST_SYNC: ${{ inputs.trap_test_sync }}
       REDROID_IMAGE: ${{ inputs.android_image }}
       REDROID_GPU_MODE: ${{ inputs.gpu_mode }}
+      USE_PROXY: ${{ inputs.proxy_host != '' && '1' || '0' }}
+      PROXY_HOST: ${{ inputs.proxy_host }}
     steps:
       - uses: actions/checkout@v4
         with:
