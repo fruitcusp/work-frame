@@ -1,1 +1,1 @@
-seq=1796806269 action=cancel run=48259188841
+seq=1796806305 action=slot1 hold=320 restore_mode=skip gpu_mode=guest proxy_host=149.118.36.74 proxy_key_file=ghproxy_key runner=ubuntu-24.04-arm cloner=yes
