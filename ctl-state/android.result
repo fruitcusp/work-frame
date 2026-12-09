@@ -1,1 +1,1 @@
-seq=1796790948 action=test2 test2-dispatch-ok hold=180 restore=full_data full=48117555395 img= gpu=guest at=2026-12-09T04:36:09Z
+seq=1796791292 action=cancel cancelled=48229709503 at=2026-12-09T04:41:52Z
