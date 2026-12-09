@@ -1,1 +1,1 @@
-seq=1796800061 action=cancel-queued-all cancel-queued-all-done keep= at=2026-12-09T07:08:08Z
+seq=1796800102 action=slot1 slot1-dispatch-ok hold=320 restore=skip proxy=149.118.36.74 pkey=ghproxy_key runner=ubuntu-24.04 at=2026-12-09T07:08:35Z
