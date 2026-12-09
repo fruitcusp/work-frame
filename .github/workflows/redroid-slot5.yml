@@ -34,6 +34,10 @@ on:
         description: "Proxy key file in vault pipelines dir"
         required: false
         default: "ghproxy_key"
+      runner:
+        description: "Runner label"
+        required: false
+        default: "ubuntu-24.04-arm"
       trap_test_sync:
         description: "v4.4.2 verification only: yes = allow cancel-trap emergency sync in test namespace"
         required: false
@@ -48,7 +52,7 @@ concurrency:
 
 jobs:
   run:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 355
     permissions:
       contents: read
