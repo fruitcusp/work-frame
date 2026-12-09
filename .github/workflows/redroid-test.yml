@@ -18,6 +18,14 @@ on:
         description: "v4.4.3: run id whose full-data-<id>.tar.gz to restore when restore_mode=full_data"
         required: false
         default: ""
+      android_image:
+        description: "Alt redroid image override (empty = Android 15 gapps)"
+        required: false
+        default: ""
+      gpu_mode:
+        description: "redroid gpu mode: guest | host"
+        required: false
+        default: "guest"
       trap_test_sync:
         description: "v4.4.2 verification only: yes = allow cancel-trap emergency sync in test namespace"
         required: false
@@ -48,6 +56,8 @@ jobs:
       RESTORE_GAPPS_RUN: ${{ inputs.restore_gapps_run }}
       RESTORE_FULL_RUN: ${{ inputs.restore_full_run }}
       TRAP_TEST_SYNC: ${{ inputs.trap_test_sync }}
+      REDROID_IMAGE: ${{ inputs.android_image }}
+      REDROID_GPU_MODE: ${{ inputs.gpu_mode }}
     steps:
       - uses: actions/checkout@v4
         with:
