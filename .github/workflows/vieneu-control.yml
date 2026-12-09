@@ -5,6 +5,7 @@ name: vieneu-control
 #                   seq=<so> action=off
 #                   seq=<so> action=cancel-except keep=<id,id>
 #                   seq=<so> action=cancel run=<id>
+#                   seq=<so> action=status
 # seq da ap dung luu o ctl-state/vieneu.seq (chong chay trung/idempotent).
 on:
   push:
@@ -65,6 +66,10 @@ jobs:
             RESULT="$RESULT cancel-done keep=$KEEP"
           elif [ "$ACTION" = "cancel" ] && [ -n "$RUN" ]; then
             gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" && RESULT="$RESULT cancelled=$RUN" || RESULT="$RESULT cancel-FAIL=$RUN"
+          elif [ "$ACTION" = "status" ]; then
+            RUNS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow voice-resident.yml --limit 20 --json databaseId,status,conclusion,createdAt,updatedAt --jq '.[] | "\(.databaseId) \(.status) \(.conclusion // "-") created=\(.createdAt) updated=\(.updatedAt)"')
+            RESULT="$RESULT status-done
+          $RUNS"
           else
             RESULT="$RESULT idle"
           fi
