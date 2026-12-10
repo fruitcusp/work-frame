@@ -22,19 +22,35 @@ echo "== $REPO@$COMMIT $(date -u +%FT%TZ) =="; uname -a; python3 --version
 # --- clone ghim commit: fetch --depth 200 + checkout short-SHA ---
 rm -rf work; mkdir -p work/repo; cd work/repo || fail cd
 git init -q . && git remote add origin "https://github.com/$REPO.git" || fail git_init
-timeout 300 git fetch -q --depth 200 origin || fail git_fetch
-timeout 60 git checkout -q "$COMMIT" || fail "checkout_$COMMIT"
+# fetch retry + sau dan: HEAD tien qua 200 commit thi checkout short-SHA hut
+ok=0; for d in 200 1000 0; do
+  if [ "$d" = 0 ]; then timeout 900 git fetch -q --unshallow origin 2>/dev/null || timeout 900 git fetch -q origin
+  else timeout 300 git fetch -q --depth "$d" origin; fi \
+    && timeout 60 git checkout -q "$COMMIT" && { ok=1; break; }
+  echo "WARN: fetch/checkout depth=$d chua duoc, thu sau hon"; sleep 5
+done; [ "$ok" = 1 ] || fail "checkout_$COMMIT"
 echo "checked out: $(git rev-parse HEAD)"
 cd ../.. || fail cd_back
 
-# --- system deps: cairo/pango (manimpango) + ffmpeg; KHONG LaTeX (dung Text/Pango) ---
-timeout 600 sudo apt-get update -qq || fail apt_update
-timeout 600 sudo apt-get install -y -qq ffmpeg libcairo2-dev libpango1.0-dev pkg-config > /dev/null || fail apt_install
-command -v ffmpeg ffprobe > /dev/null || fail no_ffmpeg
+# --- system deps: cairo/pango (manimpango/pycairo build) + ffmpeg + venv/font;
+#     KHONG LaTeX (dung Text/Pango). apt retry 3 lan (run1 chet vi apt tam thoi),
+#     lock-timeout cho dpkg ban, noninteractive tranh treo prompt. ---
+export DEBIAN_FRONTEND=noninteractive
+apt_retry() { local n=1; while [ "$n" -le 3 ]; do
+    timeout 600 sudo -E apt-get -o DPkg::Lock::Timeout=300 "$@" && return 0
+    echo "WARN: apt-get $1 lan $n loi, thu lai sau 15s"; sleep 15; n=$((n+1)); done; return 1; }
+apt_retry update -qq || fail apt_update
+apt_retry install -y -qq ffmpeg libcairo2-dev libpango1.0-dev pkg-config \
+  python3-venv python3-dev build-essential fonts-dejavu-core || fail apt_install
+command -v ffmpeg ffprobe pkg-config > /dev/null || fail no_ffmpeg_pkgconfig
+pkg-config --modversion cairo pangocairo || fail cairo_pango_pkgconfig
 
-# --- cai tu repo da ghim (khong PyPI) vao venv co lap ---
+# --- cai tu repo da ghim (khong PyPI) vao venv co lap; pip co timeout+retries ---
 timeout 120 python3 -m venv work/venv || fail venv
-timeout 900 work/venv/bin/pip install -q --disable-pip-version-check ./work/repo || fail pip_install
+timeout 300 work/venv/bin/pip install -q --disable-pip-version-check --timeout 120 --retries 5 \
+  --upgrade pip || fail pip_upgrade
+timeout 1200 work/venv/bin/pip install -q --disable-pip-version-check --timeout 120 --retries 5 \
+  ./work/repo || fail pip_install
 work/venv/bin/python -c "import manim; print('manim', manim.__version__)" || fail import_manim
 
 # --- canh 60s: 6 title + 4 axes + 6 plot sin + 12 dot chay + 8 sin->cos
@@ -89,17 +105,21 @@ class Math60(Scene):
                   FadeIn(end), run_time=4); self.wait(2)                     # 60
 PY
 
-# --- render that, do gio ---
+# --- render that 60s 960x540@24, do gio; don media cu tranh nhat mp4 ton ---
+rm -rf "$OUT/media" "$OUT/video.mp4"
 R0=$(date +%s)
 timeout 1500 work/venv/bin/manim render --format=mp4 --media_dir "$OUT/media" \
   -r 960,540 --fps 24 --verbosity WARNING work/scene.py Math60 || fail render
 RENDER_SECS=$(( $(date +%s) - R0 ))
-MP4=$(find "$OUT/media" -name 'Math60.mp4' | head -1)
+MP4=$(find "$OUT/media" -name 'Math60.mp4' -size +0c | head -1)
 [ -n "$MP4" ] && [ -s "$MP4" ] || fail no_mp4
-cp "$MP4" "$OUT/video.mp4"
+cp "$MP4" "$OUT/video.mp4"; echo "mp4=$MP4 -> $OUT/video.mp4"
 
 # --- kiem chung tai dich: ffprobe duration + frame-diff t=5 vs t=50 ---
 DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$OUT/video.mp4")
+[ -n "$DUR" ] || fail ffprobe_duration_rong
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate \
+  -of default=nw=1 "$OUT/video.mp4"
 ffmpeg -v error -y -ss 5  -i "$OUT/video.mp4" -frames:v 1 "$OUT/frame_5s.png"  || fail frame5
 ffmpeg -v error -y -ss 50 -i "$OUT/video.mp4" -frames:v 1 "$OUT/frame_50s.png" || fail frame50
 DIFF=$(ffmpeg -v info -i "$OUT/frame_5s.png" -i "$OUT/frame_50s.png" \

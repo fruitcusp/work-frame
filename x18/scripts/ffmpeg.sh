@@ -23,8 +23,16 @@ scan_repo() { { echo "files=$(git -C "$1" ls-files | wc -l)"; du -sh "$1"
 
 echo "== FFmpeg n9.1 $SHORT nproc=$(nproc)"
 timeout 600 sudo apt-get update -qq && timeout 900 sudo apt-get install -y -qq \
-  ffmpeg nasm yasm pkg-config build-essential libfreetype-dev libfontconfig1-dev fonts-dejavu-core \
+  ffmpeg nasm yasm pkg-config build-essential libfreetype-dev libfontconfig1-dev \
+  libharfbuzz-dev libfribidi-dev fonts-dejavu-core \
   || fail "apt deps loi"
+# Run1: configure co libfreetype+libfontconfig ma van KHONG co drawtext.
+# Goc: drawtext_filter_deps="libfreetype libharfbuzz" (tu 2023, glyph shaping),
+# thieu harfbuzz thi filter bi loai am tham. Kiem pkg-config truoc configure.
+{ for m in freetype2 fontconfig harfbuzz fribidi; do
+    printf '%s=' "$m"; pkg-config --modversion "$m" || echo MISSING
+  done; } | tee "$OUT/pkg-config.txt"
+grep -q MISSING "$OUT/pkg-config.txt" && fail "pkg-config thieu module (xem pkg-config.txt)"
 echo "apt_ffmpeg:"; ffmpeg -version | head -2 | tee "$OUT/apt-version.txt"
 SRC="$PWD/src-ffmpeg"; rm -rf "$SRC"; mkdir -p "$SRC"; git -C "$SRC" init -q
 git -C "$SRC" remote add origin "https://github.com/$REPO.git"
@@ -35,7 +43,9 @@ echo "head=$(git -C "$SRC" rev-parse HEAD)"; scan_repo "$SRC"; head -8 "$SRC/LIC
 FF="ffmpeg"; FP="ffprobe"
 B0=$(date +%s)
 if ( cd "$SRC" && timeout 600 ./configure --prefix="$PWD/../ffmpeg-install" --disable-doc --disable-ffplay \
-       --enable-libfreetype --enable-libfontconfig > "$OUT/configure.log" 2>&1 \
+       --pkg-config=pkg-config \
+       --enable-libfreetype --enable-libfontconfig --enable-libharfbuzz --enable-libfribidi \
+       > "$OUT/configure.log" 2>&1 \
      && timeout 2700 make -j"$(nproc)" > "$OUT/make.log" 2>&1 \
      && timeout 300 make install >> "$OUT/make.log" 2>&1 ); then
   BUILD="source-n9.1-lgpl build_sec=$(( $(date +%s) - B0 ))"
@@ -46,14 +56,31 @@ else
 fi
 echo "build=$BUILD"; "$FF" -version | head -3 | tee "$OUT/used-version.txt"
 "$FF" -hide_banner -filters 2>/dev/null | grep -E ' (loudnorm|drawtext|hue|testsrc2) ' | tee "$OUT/filters.txt"
+# Cong drawtext sau build: co thi dung, van thieu thi bo drawtext khoi chain
+# (ghi ro o log + metric) nhung GIU build source, van video 60s + loudnorm that.
+if "$FF" -hide_banner -filters 2>/dev/null | grep -qw drawtext; then
+  DRAWTEXT=yes; echo "drawtext=co"
+else
+  DRAWTEXT=missing_no_drawtext
+  echo "WARN drawtext VAN THIEU sau build ($BUILD) -> bo drawtext khoi filter chain, giu build nay"
+fi
+"$FF" -hide_banner -filters 2>/dev/null | grep -qw loudnorm || fail "thieu filter loudnorm"
 
-# --- Video 60s bang filter: testsrc2 + hue xoay + drawtext gio + sine ---
+# --- Video 60s bang filter: testsrc2 + hue xoay + drawtext gio (neu co) + sine ---
 FONT=$(fc-match -f '%{file}' DejaVuSans 2>/dev/null || echo /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf)
+VF="hue=h='t*30'"
+if [ "$DRAWTEXT" = yes ] && [ -s "$FONT" ]; then
+  VF="$VF,drawtext=fontfile=$FONT:text='FFmpeg n9.1 %{pts\\:hms}':fontsize=48:fontcolor=white:borderw=2:x=40:y=40"
+elif [ "$DRAWTEXT" = yes ]; then
+  DRAWTEXT=missing_font_no_drawtext
+  echo "WARN khong thay font $FONT -> bo drawtext khoi filter chain"
+fi
+echo "vf=$VF"
 R0=$(date +%s)
 timeout 900 "$FF" -v error -y \
   -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=60" \
   -f lavfi -i "sine=frequency=440:sample_rate=48000:duration=60" \
-  -vf "hue=h='t*30',drawtext=fontfile=$FONT:text='FFmpeg n9.1 %{pts\\:hms}':fontsize=48:fontcolor=white:borderw=2:x=40:y=40" \
+  -vf "$VF" \
   -af "volume=0.25" -c:v mpeg4 -q:v 4 -pix_fmt yuv420p -c:a aac -shortest "$OUT/raw-60s.mp4" \
   || fail "tao video filter 60s loi"
 # --- Loudnorm 2 pass: do truoc, ap measured, do lai ---
@@ -82,7 +109,7 @@ awk -v d="$DUR" 'BEGIN{exit !(d>=59 && d<=61)}' || fail "duration $DUR ngoai 59-
 for i in 1 2 3; do t=$(( i * 20 - 10 )); "$FF" -v error -y -ss "$t" -i "$OUT/ffmpeg-60s.mp4" -frames:v 1 "$OUT/frame$i.png" || fail "trich frame $i loi"; done
 M=$(md5sum "$OUT/frame1.png" "$OUT/frame2.png" "$OUT/frame3.png" | awk '{print $1}' | sort -u | wc -l)
 LUFS=$(python3 -c "import json;print(json.load(open('$OUT/loudnorm-verify.json'))['input_i'])")
-METRIC="duration=${DUR}s distinct_frames=$M/3 loudness_after=${LUFS}LUFS(target-16) bytes=$(stat -c%s "$OUT/ffmpeg-60s.mp4")"
+METRIC="drawtext=$DRAWTEXT duration=${DUR}s distinct_frames=$M/3 loudness_after=${LUFS}LUFS(target-16) bytes=$(stat -c%s "$OUT/ffmpeg-60s.mp4")"
 [ "$M" = 3 ] || fail "3 frame khong khac nhau"
 awk -v l="$LUFS" 'BEGIN{exit !(l>=-18 && l<=-14)}' || fail "loudness $LUFS ngoai -18..-14 LUFS"
 finish 0

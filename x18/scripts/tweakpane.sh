@@ -33,8 +33,24 @@ timeout 600 npm run setup:core || fail build_core
 cd packages/tweakpane || fail cd_pkg
 timeout 600 npm run main:build:dev || fail build_tweakpane
 timeout 600 npm run main:build:prod || fail build_tweakpane_prod
-ls -la dist/ || true
-[ -s dist/tweakpane.js ] || fail no_dist
+# Run1 FAIL no_dist: rollup cua packages/tweakpane xuat bundle ESM vao
+# docs/assets/tweakpane.js (dev) + docs/assets/tweakpane.min.js (prod),
+# KHONG co dist/ trong repo (dist chi co trong goi npm da publish).
+# Docs template cua repo import truc tiep assets/tweakpane.js dang module,
+# nen dung dung file build do cho trang test. Van do dist/ lam du phong.
+ls -la docs/assets/ dist/ 2>&1 || true
+BUNDLE=""
+for cand in docs/assets/tweakpane.min.js docs/assets/tweakpane.js \
+            dist/tweakpane.min.js dist/tweakpane.js; do
+  if [ -s "$cand" ]; then BUNDLE="$PWD/$cand"; break; fi
+done
+if [ -z "$BUNDLE" ]; then
+  echo "khong tim thay bundle, cac file .js da build:"
+  find . -path ./node_modules -prune -o -name '*.js' -size +10k -print 2>/dev/null | head -20
+  fail no_bundle
+fi
+echo "bundle=$BUNDLE bytes=$(stat -c%s "$BUNDLE")"
+grep -q 'Pane' "$BUNDLE" || fail bundle_no_pane_export
 cd ../../.. || fail cd_back
 
 timeout 600 sudo apt-get update -qq || fail apt_update
@@ -47,7 +63,8 @@ cat > package.json <<'JSON'
 JSON
 timeout 900 npm install --ignore-scripts --no-audit --no-fund playwright@1.49.1 || fail npm_app
 timeout 900 npx playwright install --with-deps chromium || fail playwright_install
-cp ../repo/packages/tweakpane/dist/tweakpane.js ./tweakpane.js || fail cp_dist
+cp "$BUNDLE" ./tweakpane.js || fail cp_bundle
+ls -la ./tweakpane.js
 
 cat > index.html <<'HTML'
 <!doctype html><meta charset="utf-8"><title>tweakpane x18</title>
@@ -182,6 +199,6 @@ DIFF=$(ffmpeg -v info -i "$OUT/before.png" -i "$OUT/after.png" \
   -filter_complex "blend=all_mode=difference,signalstats,metadata=print" -f null - 2>&1 \
   | grep -o 'lavfi.signalstats.YAVG=[0-9.]*' | tail -1 | cut -d= -f2)
 echo "screenshot_diff_yavg=$DIFF"
-METRIC="interactions=speed:1->2.5,spinning:true->false,shape:circle->square,bursts:0->2 screenshot_diff_yavg=${DIFF:-na} before_bytes=$(stat -c%s "$OUT/before.png") after_bytes=$(stat -c%s "$OUT/after.png")"
+METRIC="bundle=$(basename "$BUNDLE") bundle_bytes=$(stat -c%s "$BUNDLE") interactions=speed:1->2.5,spinning:true->false,shape:circle->square,bursts:0->2 screenshot_diff_yavg=${DIFF:-na} before_bytes=$(stat -c%s "$OUT/before.png") after_bytes=$(stat -c%s "$OUT/after.png")"
 awk -v f="${DIFF:-0}" 'BEGIN{exit !(f>0.5)}' || fail "metric_gate diff=${DIFF:-na}"
 STATUS=PASS; echo "PASS tweakpane UI song"

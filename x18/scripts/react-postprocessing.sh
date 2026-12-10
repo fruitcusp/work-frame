@@ -42,15 +42,17 @@ cd ../.. || fail cd_back
 timeout 600 sudo apt-get update -qq || fail apt_update
 timeout 600 sudo apt-get install -y -qq ffmpeg > /dev/null || fail apt_install
 
-# --- app R3F: peer dung khoang repo khai (fiber ^9.7, postprocessing ^6.39.3, three 0.182) ---
+# --- app R3F: pin EXACT ban repo v3.2.2 da cai o buoc build (log run1: three 0.182.0,
+# @types/three 0.182.0, postprocessing 6.39.4, @react-three/fiber 9.7.0, n8ao 2.0.1) ---
 mkdir -p work/app/frames
 cd work/app || fail cd_app
 cat > package.json <<'JSON'
 {"name":"x18-react-postprocessing-test","private":true,"type":"module"}
 JSON
 timeout 900 npm install --ignore-scripts --no-audit --no-fund \
-  react@^19.2.0 react-dom@^19.2.0 three@0.182.0 @react-three/fiber@^9.7.0 \
-  postprocessing@^6.39.3 esbuild@0.25.0 playwright@1.49.1 || fail npm_app
+  react@^19.2.0 react-dom@^19.2.0 three@0.182.0 @types/three@0.182.0 \
+  @react-three/fiber@9.7.0 postprocessing@6.39.4 \
+  esbuild@0.25.0 playwright@1.49.1 || fail npm_app
 timeout 900 npx playwright install --with-deps chromium || fail playwright_install
 
 cat > entry.jsx <<'JS'
@@ -140,16 +142,41 @@ window.__seek = async (t) => {
 JS
 cat > build.mjs <<'JS'
 import { build } from 'esbuild';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 const nm = p => `./node_modules/${p}`;
+// FIX run1: alias three -> FILE three.module.js khien esbuild noi subpath thanh
+// three.module.js/examples/jsm/postprocessing/Pass.js (n8ao import) -> resolve fail.
+// Plugin: 'three' exact -> three.module.js; 'three/examples/jsm/*' va 'three/addons/*'
+// -> node_modules/three/examples/jsm/*; subpath three khac -> node_modules/<path>.
+// Ap cho MOI importer (ke ca n8ao trong repo/node_modules) nen chi 1 ban three,
+// N8AO giu nguyen trong bundle (khong can bo khoi EffectComposer).
+const threePlugin = {
+  name: 'three-resolve',
+  setup(b) {
+    b.onResolve({ filter: /^three($|\/)/ }, args => {
+      if (args.path === 'three')
+        return { path: resolve('node_modules/three/build/three.module.js') };
+      const sub = args.path
+        .replace(/^three\/addons\//, 'three/examples/jsm/')
+        .replace(/^three\//, '');
+      const base = resolve('node_modules/three', sub);
+      for (const cand of [base, base + '.js', resolve(base, 'index.js')])
+        if (existsSync(cand)) return { path: cand };
+      return { path: base };
+    });
+  },
+};
 await build({ entryPoints: ['entry.jsx'], bundle: true, outfile: 'bundle.js',
   format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
+  plugins: [threePlugin],
   alias: {
     react: nm('react'), 'react-dom': nm('react-dom'),
     'react/jsx-runtime': nm('react/jsx-runtime.js'),
-    three: nm('three/build/three.module.js'),
     '@react-three/fiber': nm('@react-three/fiber'),
     postprocessing: nm('postprocessing'),
   } });
+console.log('ESBUILD_OK');
 JS
 timeout 300 node build.mjs || fail esbuild
 cat > index.html <<'HTML'

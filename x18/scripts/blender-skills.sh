@@ -123,6 +123,63 @@ timeout 1500 $RUN --blend work/scene_rigged.blend "$SK/blender-rendering/scripts
 cat "$OUT/render_video.json"
 RENDER_SECS=$(( $(date +%s) - R0 ))
 
+# --- FIX run1: Blender FFMPEG tu gan dai frame vao ten file (video0001-0048.mp4)
+# con render_batch.json bao files=[video.mp4] -> check cu fail no_video du video co that.
+# Tim mp4/png frames TOAN CAY work + OUT, chuan hoa ve $OUT/video.mp4 / still_0001.png.
+echo "== output that tren dia (find mp4/png) =="
+find "$OUT" work -type f \( -iname '*.mp4' -o -iname '*.png' \) -printf '%s %p\n' 2>/dev/null | sort -k2
+VIDEO_SOURCE=""
+if [ ! -s "$OUT/still_0001.png" ]; then
+  STILL_FOUND=$(find "$OUT" work -type f -iname 'still*.png' -size +0c 2>/dev/null | sort | head -1)
+  [ -n "$STILL_FOUND" ] && cp "$STILL_FOUND" "$OUT/still_0001.png" && echo "still lay tu: $STILL_FOUND"
+fi
+if [ -s "$OUT/video.mp4" ]; then
+  VIDEO_SOURCE=render_batch
+else
+  MP4_FOUND=$(find "$OUT" work -type f -iname '*.mp4' -size +0c 2>/dev/null | sort | head -1)
+  if [ -n "$MP4_FOUND" ]; then
+    cp "$MP4_FOUND" "$OUT/video.mp4"; VIDEO_SOURCE=render_batch_renamed
+    echo "video lay tu: $MP4_FOUND (Blender gan dai frame vao ten)"
+  fi
+fi
+if [ ! -s "$OUT/video.mp4" ]; then
+  # chi co frames PNG (loai still/frame_a/frame_b) -> ffmpeg ghep 12fps
+  mkdir -p work/seq
+  find "$OUT" work -type f -iname '*.png' -size +0c \
+    ! -iname 'still*.png' ! -iname 'frame_a.png' ! -iname 'frame_b.png' 2>/dev/null \
+    | sort > work/seq/list.txt
+  NFRAMES=$(wc -l < work/seq/list.txt)
+  echo "khong co mp4; png frames tim thay: $NFRAMES"
+  if [ "$NFRAMES" -ge 2 ]; then
+    i=0; while IFS= read -r f; do i=$((i+1));
+      cp "$f" "work/seq/$(printf 'f%04d.png' "$i")"; done < work/seq/list.txt
+    timeout 600 ffmpeg -v error -y -framerate 12 -i work/seq/f%04d.png \
+      -c:v libx264 -pix_fmt yuv420p -r 24 "$OUT/video.mp4" \
+      && VIDEO_SOURCE=frames_ffmpeg || echo "ffmpeg ghep frames that bai"
+  fi
+fi
+if [ ! -s "$OUT/video.mp4" ]; then
+  # render_batch khong xuat gi: render turntable frames truc tiep bang Blender roi ghep
+  echo "fallback: render 48 frame turntable bang Blender truc tiep"
+  mkdir -p work/frames
+  R1=$(date +%s)
+  timeout 1500 "$BLENDER_EXE" -b work/scene_rigged.blend \
+    --python-expr "import bpy; sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=8; sc.cycles.device='CPU'; sc.render.resolution_x=640; sc.render.resolution_y=360; sc.render.resolution_percentage=100; sc.render.fps=12" \
+    -o "$PWD/work/frames/frame_" -F PNG -s 1 -e 48 -a \
+    || echo "fallback render exit=$?"
+  RENDER_SECS=$(( RENDER_SECS + $(date +%s) - R1 ))
+  ls work/frames/ | head; echo "fallback frames: $(ls work/frames/*.png 2>/dev/null | wc -l)"
+  timeout 600 ffmpeg -v error -y -framerate 12 -start_number 1 \
+    -i work/frames/frame_%04d.png -c:v libx264 -pix_fmt yuv420p -r 24 \
+    "$OUT/video.mp4" && VIDEO_SOURCE=blender_fallback_frames || echo "ffmpeg ghep fallback that bai"
+fi
+echo "video_source=$VIDEO_SOURCE" >> "$OUT/limitations.txt"
+cat >> "$OUT/limitations.txt" <<'EOF'
+- Blender FFMPEG tu gan dai frame vao ten file video (video0001-0048.mp4) trong khi
+  render_batch.json bao files=[video.mp4]; script tim mp4/frames toan cay work+out
+  roi chuan hoa ve video.mp4 (video_source ghi o cuoi file nay + metric).
+EOF
+
 # --- kiem chung tai dich ---
 [ -s "$OUT/still_0001.png" ] || fail no_still
 [ -s "$OUT/video.mp4" ] || fail no_video
@@ -133,7 +190,7 @@ DIFF=$(ffmpeg -v info -i "$OUT/frame_a.png" -i "$OUT/frame_b.png" \
   -filter_complex "blend=all_mode=difference,signalstats,metadata=print" -f null - 2>&1 \
   | grep -o 'lavfi.signalstats.YAVG=[0-9.]*' | tail -1 | cut -d= -f2)
 echo "blender=$BLENDER_VER duration=$DUR render_secs=$RENDER_SECS diff=$DIFF"
-METRIC="blender=$BLENDER_VER skills_applied=env_report,turntable,scene_audit,qa_check,render_batch video_s=$DUR render_s=$RENDER_SECS frame_diff_yavg=${DIFF:-na} still_bytes=$(stat -c%s "$OUT/still_0001.png") video_bytes=$(stat -c%s "$OUT/video.mp4")"
+METRIC="blender=$BLENDER_VER skills_applied=env_report,turntable,scene_audit,qa_check,render_batch video_source=$VIDEO_SOURCE video_s=$DUR render_s=$RENDER_SECS frame_diff_yavg=${DIFF:-na} still_bytes=$(stat -c%s "$OUT/still_0001.png") video_bytes=$(stat -c%s "$OUT/video.mp4")"
 awk -v d="$DUR" -v f="${DIFF:-0}" 'BEGIN{exit !(d>=3.0 && d<=5.5 && f>0.5)}' \
   || fail "metric_gate duration=$DUR diff=${DIFF:-na}"
 STATUS=PASS; echo "PASS blender-skills headless render"

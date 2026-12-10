@@ -4,6 +4,11 @@
 # requires-python >=3.10,<3.14; torch~=2.8, faster-whisper, pyannote-audio (diarize can
 #   HF token -> KHONG dung diarize). Model tiny tai tu HF khong key. Alignment wav2vec2
 #   cung tai HF khong key; loi thi fallback --no_align va ghi ro.
+# Run1 FAIL: transformers ban moi import torchvision (ban PyPI/CUDA, lech torch CPU
+#   2.8.0+cpu -> "operator torchvision::nms does not exist") lam Wav2Vec2ForCTC
+#   ModuleNotFoundError, chet ca --no_align (CLI import alignment ngay tu dau).
+#   Fix: cai TRIO CPU torch+torchaudio+torchvision khop nhau truoc -> whisperx ->
+#   pin transformers~=4.48.0 -> kiem import Wav2Vec2ForCTC truoc transcribe.
 # Audio: giong tong hop espeak-ng, transcript chuan biet truoc -> do WER + gio CPU.
 # Gioi han CPU: tiny/int8 nhanh nhung WER cao hon small/medium; espeak robot lam WER xau them.
 set -u
@@ -39,13 +44,32 @@ echo "venv_python=$PYBIN $("$PYBIN" --version)"
 # shellcheck disable=SC1091
 . "$PWD/venv/bin/activate"
 timeout 300 pip install -q --upgrade pip || fail "pip upgrade loi"
+echo "== pyproject deps (repo ghim)"; grep -iE 'torch|transformers|pyannote|faster-whisper' "$SRC/pyproject.toml" || true
 I0=$(date +%s)
-# Torch CPU truoc de pip khong keo ban CUDA nang; sau do whisperx==3.8.6 (torch da thoa ~=2.8)
-timeout 1800 pip install -q "torch~=2.8.0" "torchaudio~=2.8.0" --index-url https://download.pytorch.org/whl/cpu \
-  || fail "pip torch CPU loi/timeout"
-timeout 1800 pip install -q "whisperx==3.8.6" || fail "pip whisperx==3.8.6 loi/timeout"
+# 1) Trio CPU khop nhau TRUOC (torch 2.8 <-> torchvision 0.23): thieu torchvision o
+#    buoc nay thi pip whisperx keo torchvision PyPI/CUDA lech torch+cpu -> nms loi (run1).
+timeout 1800 pip install -q --timeout 120 --retries 5 \
+  "torch~=2.8.0" "torchaudio~=2.8.0" "torchvision~=0.23.0" \
+  --index-url https://download.pytorch.org/whl/cpu \
+  || fail "pip torch/torchaudio/torchvision CPU loi/timeout"
+# 2) whisperx==3.8.6 (torch/torchvision da thoa pin ~=2.8/0.23 nen khong bi thay ban CUDA)
+timeout 1800 pip install -q --timeout 120 --retries 5 "whisperx==3.8.6" \
+  || fail "pip whisperx==3.8.6 loi/timeout"
+# 3) Pin transformers ban tuong thich whisperx 3.8.6 (ban moi lech -> Wav2Vec2ForCTC loi)
+timeout 900 pip install -q --timeout 120 --retries 5 "transformers~=4.48.0" \
+  || fail "pip pin transformers~=4.48.0 loi/timeout"
 echo "install_sec=$(( $(date +%s) - I0 ))"
-python3 -c "import torch, whisperx; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())" || fail "import whisperx loi"
+pip list 2>/dev/null | grep -iE '^(torch|torchaudio|torchvision|transformers|whisperx|pyannote|faster-whisper) ' || true
+pip check || echo "WARN: pip check co xung dot metadata (van kiem import that o duoi)"
+# Kiem import TRUOC transcribe: loi o day thi --no_align cung chet, dung som cho ro.
+python3 - <<'PY' || fail "import Wav2Vec2ForCTC/whisperx loi sau khi pin transformers~=4.48 + torchvision CPU"
+import torch, torchvision, transformers, whisperx
+from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+print("torch", torch.__version__, "cuda", torch.cuda.is_available(),
+      "| torchvision", torchvision.__version__,
+      "| transformers", transformers.__version__,
+      "| Wav2Vec2ForCTC OK")
+PY
 
 # --- Audio giong tong hop + transcript chuan ---
 cat > "$OUT/reference.txt" <<'EOF'
