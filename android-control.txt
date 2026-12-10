@@ -1,1 +1,1 @@
-seq=1796922568 action=slot4 hold=320 restore_mode=full_data restore_full_run=48542360583 android_image=redroid/redroid:14.0.0_64only-latest gpu_mode=guest runner=ubuntu-24.04-arm cloner=no
+seq=1796922584 action=slot6 hold=320 restore_mode=full_data restore_full_run=48598037571 android_image=redroid/redroid:14.0.0_64only-latest gpu_mode=guest runner=ubuntu-24.04-arm cloner=no
