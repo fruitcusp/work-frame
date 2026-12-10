@@ -1,1 +1,1 @@
-seq=1796855816 action=slot1 hold=320 restore_mode=full_data restore_full_run=48264958143 gpu_mode=guest proxy_host=149.118.36.74 proxy_key_file=ghproxy_key runner=ubuntu-24.04-arm cloner=no
+seq=1796865383 action=slot2 hold=320 restore_mode=full_data restore_full_run=48332587590 android_image=redroid/redroid:14.0.0_64only-latest gpu_mode=guest runner=ubuntu-24.04-arm cloner=no
