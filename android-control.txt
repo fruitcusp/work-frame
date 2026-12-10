@@ -1,1 +1,1 @@
-seq=1796915678 action=slot1 hold=320 restore_mode=full_data restore_full_run=48563035906 cloner=no
+seq=1796915707 action=cancel run=48563035906
