@@ -1,0 +1,12 @@
+seq=seq=1796870064 action=build commit=feaa341f
+job_status=success
+run_id=48457674215
+apk_bytes=2400202
+apk_sha256=23a673d94a449144642002958696f9796a613bdac691bdd2def8c7680a55f93d
+package: name='com.clonex.space' versionCode='14' versionName='3.0.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+sdkVersion:'26'
+targetSdkVersion:'28'
+uses-permission: name='android.permission.QUERY_ALL_PACKAGES'
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+native-code: 'arm64-v8a'
+at=2026-12-10T02:40:46Z
