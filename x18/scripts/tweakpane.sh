@@ -160,7 +160,7 @@ await page.waitForTimeout(300);
 // 2) click checkbox Spinning (input checkbox sau label, click vao hang chua no)
 const spinBox = page.locator(
   'xpath=//*[normalize-space(text())="Spinning"]/following::input[@type="checkbox"][1]').first();
-await spinBox.click({ force: true });
+await spinBox.evaluate(el=>{el.scrollIntoView(); el.click();});
 await page.waitForTimeout(300);
 
 // 3) doi list Shape -> Square

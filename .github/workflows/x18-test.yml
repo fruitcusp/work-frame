@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        repo: [manim, blender-skills, react-postprocessing, tweakpane, openverse, whisperx, ffmpeg]  # retry1: 7 fail run1
+        repo: [tweakpane, react-postprocessing, ffmpeg]  # retry2  # retry1: 7 fail run1
     env:
       HYPERFRAMES_NO_TELEMETRY: '1'
       DISABLE_TELEMETRY: '1'

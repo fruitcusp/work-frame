@@ -89,7 +89,7 @@ timeout 300 "$FF" -i "$OUT/raw-60s.mp4" -vn -af loudnorm=I=-16:TP=-1.5:LRA=11:pr
 sed -n '/^{/,$p' "$OUT/loudnorm-pass1.log" > "$OUT/loudnorm-pass1.json"; cat "$OUT/loudnorm-pass1.json"
 MEAS=$(python3 - "$OUT/loudnorm-pass1.json" <<'PY'
 import json, sys
-m = json.load(open(sys.argv[1]))
+t=open(sys.argv[1]).read(); m=json.JSONDecoder().raw_decode(t[t.index('{'):])[0]
 print(":".join([f"measured_I={m['input_i']}", f"measured_TP={m['input_tp']}",
                 f"measured_LRA={m['input_lra']}", f"measured_thresh={m['input_thresh']}",
                 f"offset={m['target_offset']}", "linear=true"]))
