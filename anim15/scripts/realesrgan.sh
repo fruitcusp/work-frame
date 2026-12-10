@@ -30,10 +30,23 @@ if python3 -c 'import sys; exit(0 if sys.version_info[:2]==(3,10) else 1)'; then
 else
   timeout 300 python3 -m pip install -q uv || { ERR="pip uv fail"; exit 1; }
   timeout 600 python3 -m uv python install 3.10 || { ERR="uv python 3.10 fail"; exit 1; }
-  timeout 300 python3 -m uv venv --python 3.10 /tmp/venv310 || { ERR="uv venv fail"; exit 1; }
+  # --seed: nap san pip/setuptools/wheel vao venv (uv venv mac dinh KHONG co pip,
+  # log run2 chet o "$PYBIN -m pip" -> No module named pip).
+  timeout 300 python3 -m uv venv --seed --python 3.10 /tmp/venv310 || { ERR="uv venv fail"; exit 1; }
   PYBIN=/tmp/venv310/bin/python
 fi
-"$PYBIN" -V; "$PYBIN" -m pip install -q --upgrade pip setuptools wheel || true
+"$PYBIN" -V
+# Dam bao pip ton tai trong venv truoc moi pip install ben duoi; thieu thi sua
+# bang uv pip (duong uv) hoac ensurepip (duong venv thuong), khong nuot loi.
+if ! "$PYBIN" -m pip --version; then
+  echo "WARN venv thieu pip -> cai pip vao venv"
+  timeout 300 python3 -m uv pip install --python "$PYBIN" pip setuptools wheel \
+    || timeout 300 "$PYBIN" -m ensurepip --upgrade \
+    || { ERR="khong cai duoc pip vao venv"; exit 1; }
+fi
+"$PYBIN" -m pip --version || { ERR="venv van khong co pip"; exit 1; }
+timeout 300 "$PYBIN" -m pip install -q --upgrade pip setuptools wheel \
+  || { ERR="upgrade pip/setuptools/wheel fail"; exit 1; }
 
 # Torch CPU truoc (tranh wheel CUDA nang tu PyPI), pin tuong thich basicsr cu:
 # torchvision 0.16 con transforms.functional_tensor ma basicsr 1.4.2 can.

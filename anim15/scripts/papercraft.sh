@@ -47,32 +47,44 @@ sed -i 's|https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js|/node
 grep -o '"three": *"[^"]*"' "$IDX"
 # Serve WORK root: /repo/skills/papercraft/assets/templates/popup-3d/ + /node_modules/three/...
 # importmap "papercraft/": "../../" -> .../assets/ (chua lib/, examples/) dung nhu README.
-timeout 1800 python3 -m http.server 8767 --bind 127.0.0.1 >/dev/null 2>&1 &
+timeout 3000 python3 -m http.server 8767 --bind 127.0.0.1 >/dev/null 2>&1 &
 SRV=$!; trap 'kill $SRV 2>/dev/null' EXIT
 sleep 2; curl -sf -o /dev/null "http://127.0.0.1:8767/$IDX" || fail "serve local khong len"
 cat > capture.mjs <<'EOF'
 import {chromium} from 'playwright-core';
 const browser = await chromium.launch({args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const page = await browser.newPage({viewport:{width:1280,height:720}});
+// run2 FAIL: screenshot 1280x720 timeout 30s tren swiftshader (scene 425 pieces).
+// Ha viewport 640x360 + deviceScaleFactor 0.5 (screenshot thuc 320x180, renderer
+// pixelRatio theo devicePixelRatio cung giam), ffmpeg upscale len 1280x720 o duoi.
+const page = await browser.newPage({viewport:{width:640,height:360}, deviceScaleFactor:0.5});
+page.setDefaultTimeout(180000); page.setDefaultNavigationTimeout(180000);
 const errors=[]; page.on('pageerror',e=>errors.push(String(e))); page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
-await page.goto('http://127.0.0.1:8767/repo/skills/papercraft/assets/templates/popup-3d/index.html?capture&size=1280x720',
-  {waitUntil:'load', timeout:120000});
-await page.waitForFunction(()=>window.__papercraft && window.__papercraft.ready===true, null, {timeout:180000});
-console.log('pieces=', await page.evaluate(()=>window.__papercraft.pieces), 'buildMs=', await page.evaluate(()=>window.__papercraft.buildMs));
+await page.goto('http://127.0.0.1:8767/repo/skills/papercraft/assets/templates/popup-3d/index.html?capture&size=640x360',
+  {waitUntil:'load', timeout:180000});
+await page.waitForFunction(()=>window.__papercraft && window.__papercraft.ready===true, null, {timeout:300000});
+console.log('pieces=', await page.evaluate(()=>window.__papercraft.pieces), 'buildMs=', await page.evaluate(()=>window.__papercraft.buildMs),
+  'devicePixelRatio=', await page.evaluate(()=>window.devicePixelRatio),
+  'canvas=', await page.evaluate(()=>{const c=document.querySelector('canvas');
+    return c?`${c.width}x${c.height} css=${c.clientWidth}x${c.clientHeight}`:'none';}),
+  'inner=', await page.evaluate(()=>`${innerWidth}x${innerHeight}`));
 await page.evaluate(()=>window.__papercraft.restart());
 const dirs=[[1,0],[0,-1],[-1,0],[0,1],[1,-1],[-1,1]];
+const capT0 = Date.now();
 for (let i=0;i<60;i++){
+  const fT0 = Date.now();
   if (i%10===0) await page.evaluate(d=>window.__papercraft.steer(d[0],d[1]), dirs[(i/10)%dirs.length]);
   const t = await page.evaluate(()=>window.__papercraft.step(1,30)); // tien dung 1s tren fixed clock, render
-  await page.screenshot({path:`frames/f${String(i).padStart(3,'0')}.png`});
-  if (i%10===0) console.log('frame',i,'t=',t);
+  const stepMs = Date.now()-fT0;
+  await page.screenshot({path:`frames/f${String(i).padStart(3,'0')}.png`, timeout:180000});
+  console.log('frame',i,'/59 t=',t,'stepMs=',stepMs,'shotMs=',Date.now()-fT0-stepMs,
+    'elapsed_s=',Math.round((Date.now()-capT0)/1000));
 }
 await browser.close();
 if (errors.length){ console.error('PAGE ERRORS:', errors.join(' | ')); process.exit(2); }
 console.log('captured 60 frames');
 EOF
 R0=$(date +%s)
-timeout 1500 node capture.mjs || fail "capture 60 frame loi/timeout (build scene nang tren swiftshader?)"
+timeout 2400 node capture.mjs || fail "capture 60 frame loi/timeout (build scene nang tren swiftshader?)"
 kill $SRV 2>/dev/null; trap - EXIT
 timeout 600 ffmpeg -v error -y -framerate 1 -i frames/f%03d.png -vf "scale=1280:720,fps=30,format=yuv420p" -t 60 -c:v libx264 -preset medium -crf 18 -r 30 "$OUT/papercraft-60s.mp4" || fail "ffmpeg ghep loi"
 RENDER_SEC=$(( $(date +%s) - R0 )); echo "render_sec=$RENDER_SEC (capture60+ffmpeg, moi frame giu 1s)"

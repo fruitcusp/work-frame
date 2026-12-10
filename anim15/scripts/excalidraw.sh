@@ -31,26 +31,57 @@ grep -RInE "VITE_APP_(DISABLE_SENTRY|ENABLE_TRACKING|DISABLE_TRACKING)" \
   | grep -v node_modules | head -20 || true
 export VITE_APP_DISABLE_SENTRY=true VITE_APP_ENABLE_TRACKING=false VITE_APP_DISABLE_TRACKING=true
 export CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-corepack enable 2>/dev/null || true
-# packageManager ghim yarn@1.22.22 (kiem tu package.json o tren); corepack tu chon theo truong do
-timeout 900 yarn install --frozen-lockfile --network-timeout 600000 || { ERR="yarn install fail/timeout"; exit 1; }
+# packageManager ghim pnpm@11.28.12 (log run2: yarn bi corepack chan ngay).
+# Kich hoat dung ban pnpm do, khong dung yarn o bat ky buoc nao.
+corepack enable || { ERR="corepack enable fail"; exit 1; }
+timeout 300 corepack prepare pnpm@11.28.12 --activate || { ERR="corepack prepare pnpm@11.28.12 fail"; exit 1; }
+echo "pnpm=$(pnpm -v 2>&1)"
+timeout 1200 pnpm install --frozen-lockfile || { ERR="pnpm install fail/timeout"; exit 1; }
 
-BUILD_CMD="build"
+# Script build:app:docker (tat Sentry: VITE_APP_DISABLE_SENTRY=true) nam o
+# excalidraw-app/package.json theo log run2; van kiem ca root de khong doan.
+# In ra dang "<root|app>:<script>" roi goi dung pnpm tuong ung.
 python3 - <<'PY' > /tmp/buildcmd.txt
-import json
-s=json.load(open("package.json")).get("scripts",{})
-print("build:app:docker" if "build:app:docker" in s else ("build" if "build" in s else ""))
+import json, os
+def scripts(p):
+    try:
+        return json.load(open(p)).get("scripts", {})
+    except Exception:
+        return {}
+root = scripts("package.json")
+app = scripts(os.path.join("excalidraw-app", "package.json"))
+for scope, s in (("root", root), ("app", app)):
+    if "build:app:docker" in s:
+        print(f"{scope}:build:app:docker"); raise SystemExit
+for scope, s in (("root", root), ("app", app)):
+    if "build" in s:
+        print(f"{scope}:build"); raise SystemExit
+print("")
 PY
-BUILD_CMD=$(cat /tmp/buildcmd.txt); echo "build_cmd=yarn $BUILD_CMD (Sentry off)"
-if [ -z "$BUILD_CMD" ] || ! timeout 900 yarn "$BUILD_CMD"; then
+BUILD_SPEC=$(cat /tmp/buildcmd.txt)
+BUILD_SCOPE="${BUILD_SPEC%%:*}"; BUILD_CMD="${BUILD_SPEC#*:}"
+[ "$BUILD_SPEC" = "$BUILD_CMD" ] && BUILD_CMD=""
+echo "build_cmd=pnpm scope=$BUILD_SCOPE script=$BUILD_CMD (Sentry off)"
+run_build() {
+  if [ "$BUILD_SCOPE" = "app" ]; then
+    timeout 900 pnpm --dir excalidraw-app run "$BUILD_CMD"
+  else
+    timeout 900 pnpm run "$BUILD_CMD"
+  fi
+}
+if [ -z "$BUILD_CMD" ] || ! run_build; then
   echo "WARN build app loi/qua nang -> FALLBACK packages/utils"; FALLBACK=1
 fi
 [ -f excalidraw-app/build/index.html ] || { echo "WARN khong co excalidraw-app/build"; FALLBACK=1; }
 
 # Build @excalidraw/utils tu repo de export (build:packages neu co, roi utils rieng)
-timeout 600 yarn build:packages || echo "WARN build:packages loi"
+if python3 -c 'import json,sys; sys.exit(0 if "build:packages" in json.load(open("package.json")).get("scripts",{}) else 1)'; then
+  timeout 600 pnpm run build:packages || echo "WARN build:packages loi"
+else
+  echo "WARN root khong co script build:packages, bo qua"
+fi
 if [ -d packages/utils ]; then
-  (cd packages/utils && timeout 300 yarn build) || echo "WARN utils build loi"
+  (cd packages/utils && timeout 300 pnpm run build) || echo "WARN utils build loi"
 fi
 echo "-- utils dist --"; find packages/utils/dist -name '*.js' 2>/dev/null | head -20
 UTILS_JS=$(find packages/utils/dist -name '*.js' 2>/dev/null | grep -E '/(index|excalidraw-utils)[^/]*\.js$' | head -1)

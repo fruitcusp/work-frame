@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        repo: [rembg, hallmark, unslop, lottie, hyperframes, remotion, anidoodle, mg-styles, papercraft, three, excalidraw, blender-mcp, realesrgan, comfyui, open-design]
+        repo: [lottie, mg-styles, papercraft, excalidraw, blender-mcp, realesrgan]  # retry2: 6 repo fail run2; 9 repo PASS giu bang chung run2
     env:
       HYPERFRAMES_NO_TELEMETRY: '1'
       BLENDER_MCP_SAFE_MODE: '1'

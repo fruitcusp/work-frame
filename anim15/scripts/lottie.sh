@@ -129,19 +129,53 @@ PYEOF
 python3 "$PWD/make_json.py" "$PWD/animation.json" || { ERR="make_json loi"; finish; }
 cp "$PWD/animation.json" "$OUT/animation.json"
 
-cat > "$PWD/index.html" <<'HTMLEOF'
-<!DOCTYPE html><html><head><meta charset="utf-8">
+# Nhung animationData thang vao HTML: fetch() tren file:// bi CORS chan (origin null)
+# -> promise reject, __ready khong bao gio true (run2 FAIL). Khong fetch nua.
+cat > "$PWD/make_html.py" <<'PYEOF'
+import json, sys
+data = open(sys.argv[1]).read()
+json.loads(data)  # validate truoc khi nhung
+data = data.replace("</", "<\\/")  # tranh dong the script som neu JSON co chuoi la
+html = """<!DOCTYPE html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;padding:0;background:#000}#stage{width:1280px;height:720px}</style>
 </head><body><div id="stage"></div>
 <script src="lottie.min.js"></script>
 <script>
-fetch('animation.json').then(r => r.json()).then(data => {
-  window.anim = lottie.loadAnimation({container: document.getElementById('stage'),
-    renderer: 'svg', loop: false, autoplay: false, animationData: data});
-  window.anim.addEventListener('DOMLoaded', () => { window.__ready = true; });
-});
+window.__ready = false; window.__error = null;
+window.onerror = function (msg, src, line, col, err) {
+  window.__error = String(msg);
+  console.error('window.onerror:', msg, src, line, col, err && err.stack);
+};
+console.log('typeof lottie =', typeof lottie);
+window.__animData = __ANIM_JSON__;
+function init() {
+  try {
+    if (typeof lottie === 'undefined') throw new Error('lottie UMD khong load (typeof undefined)');
+    window.anim = lottie.loadAnimation({container: document.getElementById('stage'),
+      renderer: 'svg', loop: false, autoplay: false, animationData: window.__animData});
+    window.anim.addEventListener('DOMLoaded', function () {
+      window.__domLoaded = true;
+      console.log('anim DOMLoaded, totalFrames =', window.anim.totalFrames);
+    });
+    window.anim.addEventListener('data_failed', function () {
+      window.__error = 'data_failed'; console.error('anim data_failed');
+    });
+    // __ready ngay khi animation tao xong, khong cho rieng DOMLoaded
+    window.__ready = true;
+    console.log('__ready set, totalFrames =', window.anim.totalFrames);
+  } catch (e) {
+    window.__error = String(e && e.stack || e);
+    console.error('init loi:', window.__error);
+  }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
 </script></body></html>
-HTMLEOF
+"""
+open(sys.argv[2], "w").write(html.replace("__ANIM_JSON__", data))
+print("index.html: animationData nhung truc tiep,", len(data), "bytes JSON")
+PYEOF
+python3 "$PWD/make_html.py" "$PWD/animation.json" "$PWD/index.html" || { ERR="make_html loi"; finish; }
 
 timeout 600 python3 -m pip install -q playwright pillow || { ERR="pip playwright/pillow loi"; finish; }
 timeout 900 python3 -m playwright install --with-deps chromium || { ERR="playwright install loi"; finish; }
@@ -154,14 +188,30 @@ t0 = time.time()
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1280, "height": 720})
+    pg.on("console", lambda m: print(f"[console.{m.type}] {m.text}", flush=True))
+    pg.on("pageerror", lambda e: print(f"[pageerror] {e}", flush=True))
     pg.goto("file://" + os.path.join(work, "index.html"))
-    pg.wait_for_function("window.__ready === true", timeout=30000)
+    try:
+        pg.wait_for_function("window.__ready === true", timeout=60000)
+    except Exception:
+        print("DIAG:", pg.evaluate(
+            "({ready: window.__ready, error: window.__error,"
+            " typeofLottie: typeof lottie, readyState: document.readyState,"
+            " hasAnim: !!window.anim})"), flush=True)
+        raise
+    try:  # cho DOMLoaded toi da 10s cho frame dau chac chan co hinh, khong treo neu khong ban
+        pg.wait_for_function("window.__domLoaded === true", timeout=10000)
+    except Exception:
+        print("WARN: DOMLoaded chua ban sau 10s, van seek tiep", flush=True)
     total = pg.evaluate("window.anim.totalFrames")
-    print("totalFrames:", total)
+    print("totalFrames:", total, flush=True)
     for sec in range(60):
         pg.evaluate(f"window.anim.goToAndStop({sec * 30}, true)")
         pg.wait_for_timeout(60)
-        pg.screenshot(path=os.path.join(out, "frames", f"frame_{sec:03d}.png"))
+        pg.screenshot(path=os.path.join(out, "frames", f"frame_{sec:03d}.png"),
+                      timeout=60000)
+        if sec % 10 == 0 or sec == 59:
+            print(f"frame {sec}/59 t={time.time()-t0:.1f}s", flush=True)
     b.close()
 print(f"60 frames in {time.time()-t0:.1f}s")
 PYEOF
