@@ -26,7 +26,7 @@ echo "== $REPO@$COMMIT safe_mode=$BLENDER_MCP_SAFE_MODE telemetry_off=$DISABLE_T
 
 timeout 300 git clone --depth 1 "https://github.com/$REPO.git" src || { ERR="clone fail"; exit 1; }
 cd src || exit 1
-timeout 300 git fetch --depth 1 origin "$COMMIT" && git checkout -q FETCH_HEAD || { ERR="checkout $COMMIT fail"; exit 1; }
+timeout 300 git fetch --depth 200 origin && git checkout -q "$COMMIT" || { ERR="checkout $COMMIT fail"; exit 1; }
 echo "HEAD=$(git rev-parse HEAD)"; ls
 ADDON=$(find . -maxdepth 3 -name 'addon.py' | head -1)
 SAFE=$(find . -path '*blender_mcp/safe_mode.py' | head -1)

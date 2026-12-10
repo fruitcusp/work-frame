@@ -26,7 +26,7 @@ unset OPENAI_API_KEY ANTHROPIC_API_KEY GEMINI_API_KEY GOOGLE_API_KEY OPENROUTER_
 
 timeout 300 git clone --depth 1 "https://github.com/$REPO.git" src || { ERR="clone fail"; exit 1; }
 cd src || exit 1
-timeout 300 git fetch --depth 1 origin "$COMMIT" && git checkout -q FETCH_HEAD || { ERR="checkout $COMMIT fail"; exit 1; }
+timeout 300 git fetch --depth 200 origin && git checkout -q "$COMMIT" || { ERR="checkout $COMMIT fail"; exit 1; }
 echo "HEAD=$(git rev-parse HEAD)"; ls
 
 # --- Quet telemetry / postinstall / env switch (chi doc code) ---

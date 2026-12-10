@@ -21,7 +21,7 @@ echo "== $REPO@$COMMIT python=$(python3 -V 2>&1) =="
 
 timeout 300 git clone --depth 1 "https://github.com/$REPO.git" src || { ERR="clone fail"; exit 1; }
 cd src || exit 1
-timeout 300 git fetch --depth 1 origin "$COMMIT" && git checkout -q FETCH_HEAD || { ERR="checkout $COMMIT fail"; exit 1; }
+timeout 300 git fetch --depth 200 origin && git checkout -q "$COMMIT" || { ERR="checkout $COMMIT fail"; exit 1; }
 echo "HEAD=$(git rev-parse HEAD)"; echo "-- requirements.txt --"; cat requirements.txt
 echo "-- custom_nodes (khong cai them gi) --"; ls -la custom_nodes/ 2>/dev/null || true
 # Kiem flag that cua ban nay truoc khi dung

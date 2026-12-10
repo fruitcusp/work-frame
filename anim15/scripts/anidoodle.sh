@@ -28,8 +28,8 @@ echo "== anidoodle $COMMIT node=$(node -v)"
 command -v ffmpeg >/dev/null || { timeout 600 sudo apt-get update -qq && timeout 600 sudo apt-get install -y -qq ffmpeg; } || fail "apt ffmpeg loi"
 WORK="$PWD/work-anidoodle"; rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK" || fail "cd work"
 timeout 600 git clone -q --filter=blob:none --no-checkout https://github.com/alexgreensh/anidoodle.git repo || fail "clone loi"
-timeout 600 git -C repo fetch -q --depth 1 origin 4c782c8 || fail "fetch commit 4c782c8 loi"
-git -C repo checkout -q FETCH_HEAD || fail "checkout loi"
+timeout 600 git -C repo fetch -q --depth 200 origin || fail "fetch commit 4c782c8 loi"
+git -C repo checkout -q 4c782c8 || fail "checkout loi"
 HEAD=$(git -C repo rev-parse HEAD); echo "HEAD=$HEAD"
 case "$HEAD" in 4c782c8*) ;; *) fail "HEAD $HEAD khong khop 4c782c8";; esac
 

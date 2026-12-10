@@ -25,8 +25,8 @@ timeout 600 git clone --filter=blob:none --no-checkout https://github.com/airbnb
   || { ERR="git clone loi"; finish; }
 git -C "$PWD/repo" checkout -q "$COMMIT" || { ERR="checkout $COMMIT loi"; finish; }
 echo "HEAD: $(git -C "$PWD/repo" rev-parse HEAD)"
-PLAYER=$(find "$PWD/repo/build" -name 'lottie.min.js' | head -1)
-[ -n "$PLAYER" ] || PLAYER=$(find "$PWD/repo" -name 'lottie*.min.js' | head -1)
+PLAYER="$PWD/repo/build/player/lottie.min.js"
+[ -f "$PLAYER" ] || PLAYER=$(find "$PWD/repo/build" -name 'lottie.min.js' -not -path '*/cjs/*' -not -path '*/esm/*' | head -1)
 echo "player: $PLAYER ($(wc -c < "$PLAYER" 2>/dev/null) bytes)"
 [ -n "$PLAYER" ] || { ERR="khong tim thay build lottie.min.js"; finish; }
 cp "$PLAYER" "$PWD/lottie.min.js"

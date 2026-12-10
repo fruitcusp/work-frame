@@ -32,8 +32,8 @@ echo "== papercraft $COMMIT node=$(node -v)"
 command -v ffmpeg >/dev/null || { timeout 600 sudo apt-get update -qq && timeout 600 sudo apt-get install -y -qq ffmpeg; } || fail "apt ffmpeg loi"
 WORK="$PWD/work-papercraft"; rm -rf "$WORK"; mkdir -p "$WORK/frames"; cd "$WORK" || fail "cd work"
 timeout 600 git clone -q --filter=blob:none --no-checkout https://github.com/xikhar/papercraft.git repo || fail "clone loi"
-timeout 600 git -C repo fetch -q --depth 1 origin 30e9aaf || fail "fetch commit 30e9aaf loi"
-git -C repo checkout -q FETCH_HEAD || fail "checkout loi"
+timeout 600 git -C repo fetch -q --depth 200 origin || fail "fetch commit 30e9aaf loi"
+git -C repo checkout -q 30e9aaf || fail "checkout loi"
 HEAD=$(git -C repo rev-parse HEAD); echo "HEAD=$HEAD"
 case "$HEAD" in 30e9aaf*) ;; *) fail "HEAD $HEAD khong khop 30e9aaf";; esac
 npm init -y >/dev/null
