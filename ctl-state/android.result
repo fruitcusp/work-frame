@@ -1,1 +1,1 @@
-seq=1796890279 action=slot5 slot5-dispatch-ok hold=320 restore=full_data proxy= pkey=ghproxy_key runner=ubuntu-24.04-arm at=2026-12-10T08:11:38Z
+seq=1796890323 action=slot6 slot6-dispatch-ok hold=320 restore=skip proxy= pkey=ghproxy_key runner=ubuntu-24.04-arm at=2026-12-10T08:12:20Z
