@@ -1,1 +1,1 @@
-seq=1796963730 action=slot2 slot2-dispatch-ok hold=320 restore=full_data proxy= pkey=ghproxy_key runner=ubuntu-24.04-arm at=2026-12-11T04:35:53Z
+seq=1796964667 action=cancel-queued-all cancel-queued-all-done keep=48692418828 at=2026-12-11T04:51:29Z
