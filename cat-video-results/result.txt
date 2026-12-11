@@ -1,0 +1,5 @@
+status=PASS
+total_seconds=32
+metric=render_s=19 quality=standard duration=15.000000 size=720x1280 diff start-jump=10.16 jump-end=14.49 start-end=12.60 (0-255) video_bytes=1492282
+error=
+run_id=48689031919

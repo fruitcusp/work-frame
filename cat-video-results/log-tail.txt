@@ -1,0 +1,80 @@
+  ████████████░░░░░░░░░░░░░  49%  Streaming frame 200/450
+@hf-progress {"code":"capture","done":200,"total":450,"pct":49}
+  ████████████░░░░░░░░░░░░░  51%  Streaming frame 213/450
+@hf-progress {"code":"capture","done":213,"total":450,"pct":51}
+  █████████████░░░░░░░░░░░░  53%  Streaming frame 225/450
+@hf-progress {"code":"capture","done":225,"total":450,"pct":53}
+  █████████████░░░░░░░░░░░░  54%  Streaming frame 238/450
+@hf-progress {"code":"capture","done":238,"total":450,"pct":54}
+  ██████████████░░░░░░░░░░░  56%  Streaming frame 251/450
+@hf-progress {"code":"capture","done":251,"total":450,"pct":56}
+  ██████████████░░░░░░░░░░░  57%  Streaming frame 263/450
+@hf-progress {"code":"capture","done":263,"total":450,"pct":57}
+  ██████████████░░░░░░░░░░░  59%  Streaming frame 275/450
+@hf-progress {"code":"capture","done":275,"total":450,"pct":59}
+  ███████████████░░░░░░░░░░  60%  Streaming frame 287/450
+@hf-progress {"code":"capture","done":287,"total":450,"pct":60}
+  ███████████████░░░░░░░░░░  62%  Streaming frame 300/450
+@hf-progress {"code":"capture","done":300,"total":450,"pct":62}
+  ███████████████░░░░░░░░░░  63%  Streaming frame 313/450
+@hf-progress {"code":"capture","done":313,"total":450,"pct":63}
+  ████████████████░░░░░░░░░  65%  Streaming frame 325/450
+@hf-progress {"code":"capture","done":325,"total":450,"pct":65}
+  ████████████████░░░░░░░░░  66%  Streaming frame 337/450
+@hf-progress {"code":"capture","done":337,"total":450,"pct":66}
+  █████████████████░░░░░░░░  68%  Streaming frame 349/450
+@hf-progress {"code":"capture","done":349,"total":450,"pct":68}
+  █████████████████░░░░░░░░  69%  Streaming frame 361/450
+@hf-progress {"code":"capture","done":361,"total":450,"pct":69}
+  █████████████████░░░░░░░░  71%  Streaming frame 373/450
+@hf-progress {"code":"capture","done":373,"total":450,"pct":71}
+  ██████████████████░░░░░░░  72%  Streaming frame 385/450
+@hf-progress {"code":"capture","done":385,"total":450,"pct":72}
+  ██████████████████░░░░░░░  74%  Streaming frame 397/450
+@hf-progress {"code":"capture","done":397,"total":450,"pct":74}
+  ██████████████████░░░░░░░  75%  Streaming frame 410/450
+@hf-progress {"code":"capture","done":410,"total":450,"pct":75}
+  ███████████████████░░░░░░  77%  Streaming frame 422/450
+@hf-progress {"code":"capture","done":422,"total":450,"pct":77}
+  ███████████████████░░░░░░  78%  Streaming frame 435/450
+@hf-progress {"code":"capture","done":435,"total":450,"pct":78}
+  ████████████████████░░░░░  80%  Streaming frame 448/450
+@hf-progress {"code":"capture","done":448,"total":450,"pct":80}
+  ████████████████████░░░░░  80%  Streaming frame 450/450
+@hf-progress {"code":"capture","done":450,"total":450,"pct":80}
+  ██████████████████████░░░  89%  Encoding frame 403/450
+@hf-progress {"code":"encode","done":403,"total":450,"pct":89}
+  ██████████████████████░░░  90%  Encoding frame 450/450
+@hf-progress {"code":"encode","done":450,"total":450,"pct":90}
+  ██████████████████████░░░  90%  Assembling final video
+@hf-progress {"code":"assemble","done":0,"total":15,"pct":90}
+  ████████████████████████░  99%  Assembling final video
+@hf-progress {"code":"assemble","done":15,"total":15,"pct":99}
+  █████████████████████████  100%  Render complete
+
+◇  /home/runner/work/work-frame/work-frame/work/out/cat.mp4
+   1.4 MB · 15.0s video · rendered in 14.1s
+   beginframe capture · software gpu · compile 0.3s · extract 0.0s · audio 0.0s · probe 0.0s · setup 3.7s · capture 10.0s · encode (during capture) 10.0s · assemble 0.0s
+@hf-result {"version":1,"operation":"render","reference_background":{"kind":"unsupported_non_solid"}}
+render xong 19s quality=standard
+codec_name=h264
+width=720
+height=1280
+r_frame_rate=30/1
+nb_frames=450
+duration=15.000000
+size=1492282
+diff start-jump=10.16 jump-end=14.49 start-end=12.60 (0-255)
+total 2.0M
+-rw-r--r-- 1 runner runner 1.5M Dec 11 01:19 cat.mp4
+-rw-r--r-- 1 runner runner  102 Dec 11 01:19 ffprobe.txt
+-rw-r--r-- 1 runner runner 216K Dec 11 01:19 frame-end.png
+-rw-r--r-- 1 runner runner 172K Dec 11 01:19 frame-jump.png
+-rw-r--r-- 1 runner runner 142K Dec 11 01:19 frame-start.png
+-rw-r--r-- 1 runner runner   61 Dec 11 01:19 framediff.txt
+-rw-r--r-- 1 runner runner 8.3K Dec 11 01:19 index.html
+-rw-r--r-- 1 runner runner  17K Dec 11 01:19 log.txt
+status=PASS
+total_seconds=32
+metric=render_s=19 quality=standard duration=15.000000 size=720x1280 diff start-jump=10.16 jump-end=14.49 start-end=12.60 (0-255) video_bytes=1492282
+error=
