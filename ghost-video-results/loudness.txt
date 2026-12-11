@@ -1,22 +1,0 @@
-  Stream #0:1(und): Audio: pcm_s16le, 192000 Hz, mono, s16, 3072 kb/s (default)
-    Metadata:
-      encoder         : Lavc62.11.100 pcm_s16le
-      handler_name    : SoundHandler
-      vendor_id       : [0][0][0][0]
-frame=  532 fps=0.0 q=-0.0 size=N/A time=00:00:15.20 bitrate=N/A speed=30.4x elapsed=0:00:00.50    frame= 1104 fps=1104 q=-0.0 size=N/A time=00:00:34.30 bitrate=N/A speed=34.3x elapsed=0:00:01.00    frame= 1605 fps=1069 q=-0.0 size=N/A time=00:00:51.00 bitrate=N/A speed=  34x elapsed=0:00:01.50    [Parsed_loudnorm_0 @ 0x7bbc24002080] 
-{
-	"input_i" : "-15.99",
-	"input_tp" : "-1.27",
-	"input_lra" : "4.40",
-	"input_thresh" : "-26.04",
-	"output_i" : "-23.72",
-	"output_tp" : "-8.94",
-	"output_lra" : "3.80",
-	"output_thresh" : "-33.74",
-	"normalization_type" : "dynamic",
-	"target_offset" : "-0.28"
-}
-[out#0/null @ 0x5901a750b140] video:731KiB audio:22500KiB subtitle:0KiB other streams:0KiB global headers:0KiB muxing overhead: unknown
-frame= 1800 fps=983 q=-0.0 Lsize=N/A time=00:01:00.00 bitrate=N/A speed=32.8x elapsed=0:00:01.83    
-[Parsed_volumedetect_0 @ 0x7416c8002000] mean_volume: -12.8 dB
-[Parsed_volumedetect_0 @ 0x7416c8002000] max_volume: -1.3 dB

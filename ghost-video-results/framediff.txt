@@ -1,1 +1,0 @@
-diff start-mid=1.10 mid-jump=132.92 start-jump=133.19 bright start=0.8 mid=1.1 jump=134.0 (0-255)

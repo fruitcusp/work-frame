@@ -1,1 +1,0 @@
-diff start-mid1=10.21 mid1-mid2=14.11 mid2-end=22.79 start-end=25.48 (0-255)

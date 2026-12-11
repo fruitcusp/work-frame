@@ -1,6 +1,0 @@
-engine=hyperframes@0.10.32
-status=PASS
-total_seconds=217
-metric=render_s=191 quality=standard duration=60.000000 size=1080x1920 fps=30/1 diff start-mid=1.10 mid-jump=132.92 start-jump=133.19 bright start=0.8 mid=1.1 jump=134.0 (0-255) [Parsed_volumedetect_0 @ 0x7416c8002000] mean_volume: -12.8 dB [Parsed_volumedetect_0 @ 0x7416c8002000] max_volume: -1.3 dB  video_bytes=5769950
-error=
-run_id=48698063315
