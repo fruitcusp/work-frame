@@ -1,5 +1,5 @@
 status=PASS
-total_seconds=32
-metric=render_s=19 quality=standard duration=15.000000 size=720x1280 diff start-jump=10.16 jump-end=14.49 start-end=12.60 (0-255) video_bytes=1492282
+total_seconds=79
+metric=render_s=66 quality=standard duration=60.000000 size=720x1280 diff start-mid1=10.21 mid1-mid2=14.11 mid2-end=22.79 start-end=25.48 (0-255) video_bytes=8472534
 error=
-run_id=48689031919
+run_id=48691247723
