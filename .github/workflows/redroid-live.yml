@@ -43,4 +43,11 @@ jobs:
           path: .vault
       - name: Run redroid live (logic in vault)
         timeout-minutes: 350
-        run: exec bash .vault/brain/pipelines/redroid-live.sh
+        run: |
+          bash .vault/brain/pipelines/redroid-live.sh >/tmp/redroid.log 2>&1 &
+          PID=$!
+          while kill -0 "$PID" 2>/dev/null; do
+            echo "ok"
+            sleep 60
+          done
+          wait "$PID"

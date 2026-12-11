@@ -19,14 +19,11 @@ jobs:
       REPO: ${{ github.repository }}
       SELF_RUN_ID: ${{ github.run_id }}
     steps:
-      - name: Prune completed Android workflow runs
+      - name: Prune all completed workflow runs
         run: |
-          TARGETS="redroid-slot1 redroid-slot2 redroid-slot3 redroid-slot4 redroid-slot5 redroid-slot6 redroid-live android-control redroid-test redroid-test2 worker-prune"
-          for wf in $TARGETS; do
-            ids=$(gh api "repos/$REPO/actions/workflows/${wf}.yml/runs?status=completed&per_page=100" --jq '.workflow_runs[].id' 2>/dev/null || true)
-            for id in $ids; do
-              [ "$id" = "$SELF_RUN_ID" ] && continue
-              gh api -X DELETE "repos/$REPO/actions/runs/$id" >/dev/null 2>&1 || true
-            done
+          ids=$(gh api "repos/$REPO/actions/runs?status=completed&per_page=100" --jq '.workflow_runs[].id' 2>/dev/null || true)
+          for id in $ids; do
+            [ "$id" = "$SELF_RUN_ID" ] && continue
+            gh api -X DELETE "repos/$REPO/actions/runs/$id" >/dev/null 2>&1 || true
           done
           echo "ok"
