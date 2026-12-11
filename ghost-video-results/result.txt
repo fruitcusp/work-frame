@@ -1,2 +1,0 @@
-status=FAIL
-run_id=48718775403

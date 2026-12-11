@@ -29,7 +29,7 @@ on:
       proxy_host:
         description: "Fixed-IP proxy VPS host (empty = direct)"
         required: false
-        default: "149.118.36.74"
+        default: ""
       proxy_key_file:
         description: "Proxy key file in vault pipelines dir"
         required: false
