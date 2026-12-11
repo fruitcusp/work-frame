@@ -1,1 +1,1 @@
-seq=1796967254 action=cancel cancelled=48718832009 at=2026-12-11T05:34:27Z
+seq=1796967286 action=slot2 slot2-dispatch-ok hold=320 restore=full_data proxy= pkey=ghproxy_key runner=ubuntu-24.04-arm at=2026-12-11T05:34:59Z
