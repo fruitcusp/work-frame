@@ -1,1 +1,1 @@
-seq=1797069370 action=slot1 hold=320 restore_mode=full_data restore_full_run=48931857393 cloner=no
+seq=1797072951 action=slot2 hold=320 restore_mode=full_data restore_full_run=48938257375 cloner=no
