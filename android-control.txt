@@ -1,1 +1,1 @@
-seq=1797054538 action=slot2 hold=320 restore_mode=skip gpu_mode=guest runner=ubuntu-24.04-arm cloner=no
+seq=1797069370 action=slot1 hold=320 restore_mode=full_data restore_full_run=48931857393 cloner=no
