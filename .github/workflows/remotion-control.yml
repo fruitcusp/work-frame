@@ -1,0 +1,74 @@
+name: remotion-control
+# Kenh dieu khien may remotion-ram + sidecar trinh duyet Muse dung ke bang git push
+# (chuan nha 09/12/2026): push remotion-control.txt la lenh chay, 0 API phia Muse.
+#   seq=<unix ts> action=open    mo 1 may neu chua co may nao dang chay/cho
+#   seq=<unix ts> action=cancel run=<id>
+# seq da ap dung luu ctl-state/remotion.seq (idempotent).
+on:
+  push:
+    paths:
+      - "remotion-control.txt"
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: remotion-control
+  cancel-in-progress: false
+jobs:
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply remotion control command
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          CMD=$(head -1 remotion-control.txt | tr -d '\r')
+          echo "cmd: $CMD"
+          SEQ=""; ACTION="idle"; RUN=""
+          for kv in $CMD; do
+            case "$kv" in
+              seq=*) SEQ="${kv#seq=}" ;;
+              action=*) ACTION="${kv#action=}" ;;
+              run=*) RUN="${kv#run=}" ;;
+            esac
+          done
+          LAST=0
+          [ -f ctl-state/remotion.seq ] && LAST=$(cat ctl-state/remotion.seq | tr -dc '0-9')
+          [ -z "$LAST" ] && LAST=0
+          if [ -z "$SEQ" ] || [ "$SEQ" -le "$LAST" ] 2>/dev/null; then
+            echo "seq $SEQ <= last $LAST - idle"
+            exit 0
+          fi
+          RESULT="seq=$SEQ action=$ACTION"
+          if [ "$ACTION" = "open" ]; then
+            ACTIVE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow remotion-ram-machine.yml --status in_progress --limit 5 --json databaseId --jq 'length')
+            QUEUED=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow remotion-ram-machine.yml --status queued --limit 5 --json databaseId --jq 'length')
+            echo "in_progress=$ACTIVE queued=$QUEUED"
+            if [ "$ACTIVE" = "0" ] && [ "$QUEUED" = "0" ]; then
+              gh workflow run remotion-ram-machine.yml --repo "$GITHUB_REPOSITORY" \
+                && RESULT="$RESULT dispatch-ok" || RESULT="$RESULT dispatch-FAIL"
+            else
+              RESULT="$RESULT already-up in_progress=$ACTIVE queued=$QUEUED"
+            fi
+          elif [ "$ACTION" = "cancel" ] && [ -n "$RUN" ]; then
+            gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" \
+              && RESULT="$RESULT cancelled=$RUN" || RESULT="$RESULT cancel-FAIL=$RUN"
+          else
+            RESULT="$RESULT idle"
+          fi
+          mkdir -p ctl-state
+          echo "$SEQ" > ctl-state/remotion.seq
+          echo "$RESULT at=$(date -u +%FT%TZ)" > ctl-state/remotion.result
+          git config user.name "ctl-bot"
+          git config user.email "ctl-bot@users.noreply.github.com"
+          git add ctl-state/remotion.seq ctl-state/remotion.result
+          git commit -m "ctl-state remotion seq=$SEQ [skip ci]" || exit 0
+          for t in 1 2 3; do
+            git push origin HEAD:main && break
+            git pull --rebase origin main || break
+            sleep 3
+          done
+          echo "done: $RESULT"
